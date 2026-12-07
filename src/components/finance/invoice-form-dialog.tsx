@@ -185,13 +185,17 @@ export function InvoiceFormDialog({
     });
   }
 
+  const selectedDate = new Date(form.date + "T12:00:00");
+  const year = selectedDate.getFullYear() - (selectedDate.getMonth() < 3 ? 1 : 0);
+  const series = `RE/INV/${String(year).slice(-2)}-${String(year + 1).slice(-2)}/`;
+  const previewNumber = suggestedNo.startsWith(series) ? suggestedNo : form.date ? series + "###" : "Assigned on save";
   return <Dialog open={open} onOpenChange={setOpen}>
     <DialogTrigger asChild>{isEdit ? <Button variant="glass" size="sm"><Pencil /> Edit</Button> : <Button variant="gold"><Plus /> New Invoice</Button>}</DialogTrigger>
     <DialogContent className="max-h-[94vh] max-w-6xl overflow-y-auto">
       <DialogHeader><DialogTitle>{isEdit ? "Edit Invoice" : "Generate Professional Invoice"}</DialogTitle><DialogDescription>Invoice number is generated securely on the server. Monthly, direct-client and subcontract invoices use the same tracked workflow.</DialogDescription></DialogHeader>
       <form onSubmit={submit} className="flex flex-col gap-5">
         <div className="grid gap-3 sm:grid-cols-4">
-          <div className="sm:col-span-2"><Label>Invoice Number</Label><div className="flex h-9 items-center gap-2 rounded-md border bg-muted/40 px-3 font-mono text-sm"><ShieldCheck className="h-4 w-4 text-success" />{invoice?.invoiceNo ?? suggestedNo}</div></div>
+          <div className="sm:col-span-2"><Label>Invoice Number</Label><div className="flex h-9 items-center gap-2 rounded-md border bg-muted/40 px-3 font-mono text-sm"><ShieldCheck className="h-4 w-4 text-success" />{invoice?.invoiceNo ?? previewNumber}</div></div>
           <div><Label>Invoice Date</Label><Input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></div>
           <div><Label>Due Date</Label><Input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} /></div>
           <div><Label>Invoice Type</Label><Select value={form.invoiceType} onValueChange={(v) => setForm({ ...form, invoiceType: v as any })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="STANDARD">Standard</SelectItem><SelectItem value="MONTHLY_SITE">Monthly Site</SelectItem><SelectItem value="SUBCONTRACT">Subcontract</SelectItem></SelectContent></Select></div>

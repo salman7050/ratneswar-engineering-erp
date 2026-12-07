@@ -24,14 +24,6 @@ type InvoiceIssuer = {
   isRatneswar: boolean;
 };
 
-function InvoiceHeader({ title = "Tax Invoice", company, issuer }: { title?: string; company: CompanyInfo; issuer: InvoiceIssuer }) {
-  return <div className="invoice-document-header">
-    <div className="invoice-title">{title}</div>
-    <div className="invoice-copy">(ORIGINAL FOR RECIPIENT)</div>
-    {issuer.isRatneswar ? <>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={company.logoUrl || "/brand/ratneswar-wordmark.png"} alt={issuer.tradeName} className="invoice-wordmark" /></> : <div className="invoice-issuer-wordmark">{issuer.tradeName}</div>}
-  </div>;
-}
-
 export function OfficialInvoicePrint({ invoice, company }: { invoice: InvoiceDetail; company: CompanyInfo }) {
   const thirdParty = invoice.subcontractor;
   const issuer: InvoiceIssuer = thirdParty ? {
@@ -62,18 +54,26 @@ export function OfficialInvoicePrint({ invoice, company }: { invoice: InvoiceDet
     isRatneswar: true,
   };
   const hasTesting = invoice.items.some((item) => Boolean(item.testingDescription));
-  const cgst = invoice.gstType === "SGST_CGST" ? invoice.taxAmount / 2 : 0;
-  const sgst = invoice.gstType === "SGST_CGST" ? invoice.taxAmount / 2 : 0;
-  const igst = invoice.gstType === "IGST" ? invoice.taxAmount : 0;
   const period = invoice.periodFrom && invoice.periodTo ? `${formatDate(invoice.periodFrom)} to ${formatDate(invoice.periodTo)}` : invoice.billingMonth || "—";
-  const hsnSummary = Array.from(new Set(invoice.items.map((item) => item.hsnCode).filter(Boolean))).join(", ") || "—";
-  const effectiveGstRate = invoice.taxableValue > 0 ? (invoice.taxAmount / invoice.taxableValue) * 100 : 0;
-  const halfGstRate = effectiveGstRate / 2;
-  const rateLabel = (value: number) => `${Number.isInteger(value) ? value.toFixed(0) : value.toFixed(2)}%`;
-
-  return <div id="print-doc" className="official-invoice-wrap text-black">
-    <section className="official-invoice-page">
-      <InvoiceHeader company={company} issuer={issuer} />
+  const taxGroups = new Map<string, { hsn: string; rate: number; base: number; tax: number }>();
+  for (const item of invoice.items) {
+    const key = item.hsnCode + ":" + item.gstPercent;
+    const group = taxGroups.get(key) ?? { hsn: item.hsnCode, rate: item.gstPercent, base: 0, tax: 0 };
+    group.base += item.amount;
+    group.tax += item.taxAmount;
+    taxGroups.set(key, group);
+  }
+  const splitGst = invoice.gstType === "SGST_CGST";
+  const summary = Array.from(taxGroups.values(), group => {
+    const taxPaise = Math.round(group.tax * 100);
+    const centralPaise = splitGst ? Math.floor(taxPaise / 2) : 0;
+    return { ...group, central: centralPaise / 100, state: (taxPaise - centralPaise) / 100 };
+  });
+  const cgst = summary.reduce((total, group) => total + group.central, 0);
+  const sgst = invoice.taxAmount - cgst;
+  return <div id="print-doc" className="re-invoice-wrap">
+    {["ORIGINAL FOR RECIPIENT", "OFFICE COPY"].map(copy => <section className="re-invoice-copy" key={copy}>
+      <header><strong>Tax Invoice</strong><i>({copy})</i></header>
       <div className="invoice-party-meta-grid">
         <div className="invoice-parties">
           <div className="invoice-seller">
@@ -97,38 +97,28 @@ export function OfficialInvoicePrint({ invoice, company }: { invoice: InvoiceDet
       </div>
 
       <table className="invoice-items-table">
-        <thead><tr><th className="w-sl">Sl<br />No.</th><th>Particulars</th>{hasTesting && <th className="w-testing">KVI / KV Testing Description</th>}<th className="w-hsn">HSN/SAC</th><th className="w-qty">Quantity</th><th className="w-rate">Rate</th><th className="w-amount">Amount</th></tr></thead>
+        <thead><tr><th className="w-sl">Sl<br />No.</th><th>Particulars</th>{hasTesting && <th className="w-testing">KVI / KV Testing Description</th>}<th className="w-hsn">HSN/SAC</th><th className="w-qty">Quantity</th><th className="w-rate">Rate</th><th>per</th><th className="w-amount">Amount</th></tr></thead>
         <tbody>
           {invoice.items.map((item, index) => <tr key={item.id}>
             <td className="center">{index + 1}</td>
-            <td><div className="invoice-item-category">{item.workCategory.replaceAll("_", " ")}</div><div>{item.description}</div></td>
+            <td><strong>{item.description.split("\n")[0]}</strong><div className="re-item-details">{item.description.split("\n").slice(1).join("\n")}</div></td>
             {hasTesting && <td>{item.testingDescription || "—"}</td>}
-            <td className="center">{item.hsnCode}</td><td className="center">{Number(item.quantity).toLocaleString("en-IN")} {item.unit}</td><td className="right">{money(item.rate)}</td><td className="right bold">{money(item.amount)}</td>
+            <td className="center">{item.hsnCode}</td><td className="center">{Number(item.quantity).toLocaleString("en-IN")} {item.unit}</td><td className="right">{money(item.rate)}</td><td className="center">{item.unit}</td><td className="right bold">{money(item.amount)}</td>
           </tr>)}
-          <tr className="invoice-fill-row"><td /><td />{hasTesting && <td />}<td /><td /><td /><td /></tr>
-          {cgst > 0 && <tr className="tax-line"><td /><td className="right bold" colSpan={hasTesting ? 5 : 4}>CGST</td><td className="right bold">{money(cgst)}</td></tr>}
-          {igst > 0 && <tr className="tax-line"><td /><td className="right bold" colSpan={hasTesting ? 5 : 4}>IGST</td><td className="right bold">{money(igst)}</td></tr>}
         </tbody>
       </table>
-      <div className="invoice-page-continuation">continued to page number 2</div>
-      <div className="invoice-page-footer"><b>SUBJECT TO {(company.jurisdiction || "Gujarat").toUpperCase()} JURISDICTION</b><br />This is a Computer Generated Invoice</div>
-    </section>
-
-    <section className="official-invoice-page invoice-page-two">
-      <InvoiceHeader title="Tax Invoice (Page 2)" company={company} issuer={issuer} />
-      <div className="invoice-page2-summary">
-        <div><div className="invoice-company-name">{issuer.tradeName.toUpperCase()}</div><div>{issuer.address || "—"}</div><div>GSTIN/UIN: {issuer.gstin || "—"}</div><div>E-Mail: {issuer.email || "—"}</div></div>
-        <div className="invoice-page2-meta"><MetaCell label="Invoice No." value={invoice.invoiceNo} /><MetaCell label="Dated" value={formatDate(invoice.date)} /><MetaCell label="Buyer" value={invoice.buyerName} /><MetaCell label="Destination" value={invoice.destination || invoice.site?.name} /></div>
+      <div className="re-invoice-settlement">
+      <div className="re-invoice-totals">
+        <div>Taxable value <b>{money(invoice.taxableValue)}</b></div>
+        {invoice.gstType === "SGST_CGST" ? <><div>CGST <b>{money(cgst)}</b></div><div>SGST <b>{money(sgst)}</b></div></> : <div>IGST <b>{money(invoice.taxAmount)}</b></div>}
+        <div><strong>Total</strong> <b>₹ {money(invoice.grandTotal)}</b></div>
       </div>
-      <table className="invoice-page2-table"><thead><tr><th>Particulars</th><th>HSN/SAC</th><th>Taxable Value</th><th>Tax Amount</th></tr></thead><tbody>
-        {sgst > 0 && <tr><td className="right bold">SGST</td><td>{hsnSummary}</td><td className="right">{money(invoice.taxableValue)}</td><td className="right bold">{money(sgst)}</td></tr>}
-        {igst > 0 && <tr><td className="right bold">IGST</td><td>{hsnSummary}</td><td className="right">{money(invoice.taxableValue)}</td><td className="right bold">{money(igst)}</td></tr>}
-        <tr className="invoice-page2-space"><td /><td /><td /><td /></tr>
-        <tr className="invoice-total-row"><td className="right bold" colSpan={3}>Total</td><td className="right bold">₹ {money(invoice.grandTotal)}</td></tr>
-      </tbody></table>
-
       <div className="invoice-words"><span>Amount Chargeable (in words)</span><b>INR {amountInWords(invoice.grandTotal)}</b></div>
-      <table className="invoice-tax-summary"><thead><tr><th>HSN/SAC</th><th>Taxable Value</th>{invoice.gstType === "SGST_CGST" ? <><th>CGST Rate</th><th>CGST Amount</th><th>SGST Rate</th><th>SGST Amount</th></> : <><th>IGST Rate</th><th>IGST Amount</th></>}<th>Total Tax Amount</th></tr></thead><tbody><tr><td>{hsnSummary}</td><td>{money(invoice.taxableValue)}</td>{invoice.gstType === "SGST_CGST" ? <><td>{rateLabel(halfGstRate)}</td><td>{money(cgst)}</td><td>{rateLabel(halfGstRate)}</td><td>{money(sgst)}</td></> : <><td>{rateLabel(effectiveGstRate)}</td><td>{money(igst)}</td></>}<td>{money(invoice.taxAmount)}</td></tr></tbody></table>
+      <table className="invoice-tax-summary"><thead><tr><th>HSN/SAC</th><th>Taxable Value</th>{invoice.gstType === "SGST_CGST" ? <><th>CGST Rate</th><th>CGST Amount</th><th>SGST Rate</th><th>SGST Amount</th></> : <><th>IGST Rate</th><th>IGST Amount</th></>}<th>Total Tax Amount</th></tr></thead><tbody>{summary.map(group => <tr key={group.hsn + ":" + group.rate}>
+        <td>{group.hsn}</td><td>{money(group.base)}</td>{invoice.gstType === "SGST_CGST" ? <>
+          <td>{group.rate / 2}%</td><td>{money(group.central)}</td><td>{group.rate / 2}%</td><td>{money(group.state)}</td>
+        </> : <><td>{group.rate}%</td><td>{money(group.tax)}</td></>}<td>{money(group.tax)}</td>
+      </tr>)}</tbody></table>
       <div className="invoice-tax-words"><b>Tax Amount (in words):</b> INR {amountInWords(invoice.taxAmount)}</div>
 
       <div className="invoice-bottom-grid">
@@ -136,8 +126,9 @@ export function OfficialInvoicePrint({ invoice, company }: { invoice: InvoiceDet
         <div><div><b>Company&apos;s Bank Details</b></div>{issuer.bankName || issuer.accountNo || issuer.ifsc ? <><div>Bank Name: <b>{issuer.bankName || "—"}</b></div><div>A/c No.: <b>{issuer.accountNo || "—"}</b></div><div>Branch & IFS Code: <b>{issuer.branch || "—"} {issuer.ifsc ? `& ${issuer.ifsc}` : ""}</b></div></> : <div>Bank details not configured for this legal issuer.</div>}</div>
         <div className="invoice-signatory"><div>for <b>{issuer.legalName.toUpperCase()}</b></div>{issuer.isRatneswar && invoice.includeSignature && invoice.signaturePreviewUrl ? <img src={invoice.signaturePreviewUrl} alt="Digital signature and company stamp" /> : <div className="invoice-signature-space" />}<div>{company.signatoryName || "Authorised Signatory"}</div></div>
       </div>
+      </div>
       {invoice.remarks && <div className="invoice-remarks"><b>Remarks:</b> {invoice.remarks}</div>}
       <div className="invoice-page-footer"><b>SUBJECT TO {(company.jurisdiction || "Gujarat").toUpperCase()} JURISDICTION</b><br />This is a Computer Generated Invoice</div>
-    </section>
+    </section>)}
   </div>;
 }

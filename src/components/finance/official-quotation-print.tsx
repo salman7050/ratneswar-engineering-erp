@@ -130,7 +130,7 @@ export function OfficialQuotationPrint({ quotation, company }: { quotation: Quot
               <p><b>Thanking you,</b></p>
               <p><b>Yours faithfully,</b></p>
               <p>For <b>{company.legalName}</b></p>
-              {quotation.includeSignature ? <>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={quotation.signaturePreviewUrl || "/brand/salman-sign-stamp.png"} alt="Authorised signature and company stamp" /></> : <div className="rq2-sign-space" />}
+              {quotation.includeSignature ? <>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={quotation.signaturePreviewUrl || "/brand/ratneswar-stamp-sign.webp"} alt="Authorised signature and company stamp" /></> : <div className="rq2-sign-space" />}
             </div>
           </>}
         </main>

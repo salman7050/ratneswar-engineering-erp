@@ -225,17 +225,20 @@ export async function convertQuotationToInvoice(id: string) {
   if (quotation.status !== "ACCEPTED") return fail("Accept the quotation before converting it to an invoice.");
   if (quotation.approvalStatus === "PENDING" || quotation.approvalStatus === "REJECTED") return fail("Owner approval is required before invoicing this quotation.");
 
-  const invoiceNo = await generateDocumentNumber("INVOICE");
-  const invoice = await prisma.invoice.create({
-    data: {
-      invoiceNo, date: new Date(), buyerName: quotation.client, buyerAddress: quotation.clientAddress,
-      buyerGstin: quotation.clientGstin || quotation.clientAccount?.gstin, buyerPan: quotation.clientAccount?.pan,
-      placeOfSupply: quotation.clientAccount?.state || "Gujarat", paymentTerms: "Within 30 Days",
-      gstType: quotation.gstType, taxableValue: quotation.taxableValue, taxAmount: quotation.taxAmount, grandTotal: quotation.amount,
-      siteId: quotation.siteId, clientId: quotation.clientId, tenderId: quotation.tenderId, bankAccountId: quotation.bankAccountId,
-      createdById: user.id,
-      items: { create: quotation.items.map((it) => ({ workCategory: "OTHER", description: it.description, hsnCode: it.hsnCode || "9987", unit: it.unit || "Nos", quantity: it.quantity, rate: it.rate, gstPercent: 18, taxAmount: Math.round(Number(it.amount) * 18) / 100, amount: it.amount })) },
-    },
+  const date = new Date();
+  const invoice = await prisma.$transaction(async tx => {
+    const invoiceNo = await generateDocumentNumber("INVOICE", date, tx);
+    return tx.invoice.create({
+      data: {
+        invoiceNo, date, buyerName: quotation.client, buyerAddress: quotation.clientAddress,
+        buyerGstin: quotation.clientGstin || quotation.clientAccount?.gstin, buyerPan: quotation.clientAccount?.pan,
+        placeOfSupply: quotation.clientAccount?.state || "Gujarat", paymentTerms: "Within 30 Days",
+        gstType: quotation.gstType, taxableValue: quotation.taxableValue, taxAmount: quotation.taxAmount, grandTotal: quotation.amount,
+        siteId: quotation.siteId, clientId: quotation.clientId, tenderId: quotation.tenderId, bankAccountId: quotation.bankAccountId,
+        createdById: user.id,
+        items: { create: quotation.items.map((it) => ({ workCategory: "OTHER", description: it.description, hsnCode: it.hsnCode || "9987", unit: it.unit || "Nos", quantity: it.quantity, rate: it.rate, gstPercent: 18, taxAmount: Math.round(Number(it.amount) * 18) / 100, amount: it.amount })) },
+      },
+    });
   });
 
   await prisma.auditLog.create({ data: { action: "QUOTATION_CONVERTED_TO_INVOICE", entityType: "Quotation", entityId: id, userId: user.id, metadata: { invoiceId: invoice.id, invoiceNo: invoice.invoiceNo } } });
