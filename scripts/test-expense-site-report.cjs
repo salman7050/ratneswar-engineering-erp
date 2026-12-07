@@ -1,0 +1,18 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const ts = require("typescript");
+const { outputText } = ts.transpileModule(fs.readFileSync("src/lib/expense-report.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } });
+const context = { exports: {} };
+vm.runInNewContext(outputText, context);
+const { siteExpenseReport } = context.exports;
+const row = (siteId, amount, transactionType = "EXPENSE", source = "ERP") => ({ siteId, amount, transactionType, source });
+const expenses = [row("PS2", 500, "EXPENSE", "EMPLOYEE_LINK"), row("PS2", 3000, "PO_PAYMENT"), row("PS2", 100, "REFUND_RECOVERY"), row("PS2", 700, "INTERNAL_TRANSFER"), row("PS1", 5000), row(null, 100)];
+const salary = [{ site: { id: "PS2" }, amount: 1000 }, { site: { id: "PS1" }, amount: 2000 }];
+const pending = [{ siteId: "PS2", date: "2026-12-01", amount: 120 }, { siteId: "PS2", date: "2026-11-30", amount: 400 }, { siteId: "PS1", date: "2026-12-02", amount: 700 }];
+const report = siteExpenseReport(expenses, salary, pending, "PS2", "2026-12-01", "2026-12-31");
+assert.equal(report.netCost, 4400); assert.equal(report.employeeCost, 500); assert.equal(report.pendingAmount, 120); assert.equal(report.transfers, 700); assert.equal(report.expenses.length, 4);
+assert.equal(siteExpenseReport(expenses, salary, pending, "ALL", "2026-12-01", "2026-12-31").netCost, 11500);
+assert.equal(siteExpenseReport(expenses, salary, pending, "GENERAL", "2026-12-01", "2026-12-31").netCost, 100);
+assert.equal(siteExpenseReport([row("PS2", .1), row("PS2", .2)], [], [], "ALL", "", "").netCost, .3);
+console.log("PASS: site/month isolation, approved employee costs, pending claims, salary, refunds, transfers and exact paise");
