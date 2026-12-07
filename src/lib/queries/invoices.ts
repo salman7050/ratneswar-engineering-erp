@@ -1,6 +1,7 @@
 import "server-only";
+import { nextInvoiceSerial } from "@/lib/invoice-sequence";
 import { prisma } from "@/lib/prisma";
-import { documentNumberPreview } from "@/lib/document-number";
+import { financialYear } from "@/lib/document-number";
 import { resolveStoredFileUrl } from "@/lib/supabase/storage-server";
 
 export async function getInvoices() {
@@ -62,7 +63,8 @@ export async function getInvoiceDetail(id: string) {
 }
 
 export async function suggestNextInvoiceNumber(): Promise<string> {
-  return documentNumberPreview("INVOICE");
+  const fy = financialYear();
+  return `RE/INV/${fy}/${String(await nextInvoiceSerial(fy)).padStart(3, "0")}`;
 }
 
 export type InvoiceDetail = NonNullable<Awaited<ReturnType<typeof getInvoiceDetail>>>;

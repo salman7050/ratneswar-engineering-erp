@@ -1,9 +1,11 @@
 "use server";
 
+import { advanceInvoiceSerial } from "@/lib/invoice-sequence";
+import { financialYear } from "@/lib/document-number";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { authorize, ok, zodError } from "@/lib/actions/action-utils";
+import { authorize, ok, fail, zodError } from "@/lib/actions/action-utils";
 import { deleteStoredFile } from "@/lib/supabase/storage-server";
 
 function revalidateFinance() {
@@ -167,6 +169,25 @@ export async function deleteBankAccount(id: string) {
   const { user, error } = await authorize("settings", "edit");
   if (!user) return error;
   await prisma.bankAccount.delete({ where: { id } });
+  revalidateFinance();
+  return ok(undefined);
+}
+
+export async function saveNextInvoiceNumber(year: number, serial: number) {
+  const { user, error } = await authorize("settings", "edit");
+  if (!user) return error;
+  if (!Number.isInteger(year) || year < 2000 || year > 2099 ||
+      !Number.isInteger(serial) || serial < 1 || serial > 999999999) {
+    return fail("Enter a valid financial year and a positive next invoice number.");
+  }
+  const fy = financialYear(new Date(year, 3, 1));
+  const saved = await prisma.$transaction(async tx => {
+    if (!(await advanceInvoiceSerial(fy, serial, tx))) return false;
+    await tx.auditLog.create({ data: { action: "INVOICE_SEQUENCE_UPDATED", entityType: "DocumentSequence",
+      entityId: fy, userId: user.id, metadata: { financialYear: fy, nextInvoiceNumber: serial } } });
+    return true;
+  });
+  if (!saved) return fail("That number is below the next available number for this financial year.");
   revalidateFinance();
   return ok(undefined);
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { reserveInvoiceSerial } from "@/lib/invoice-sequence";
 import { prisma } from "@/lib/prisma";
 import type { DocumentKind, Prisma } from "@prisma/client";
 
@@ -67,6 +68,11 @@ export async function generateDocumentNumber(
 ): Promise<string> {
   const fy = financialYear(date);
   const clean = cleanPrefix(prefix, kind);
+
+  if (kind === "INVOICE" && clean === DEFAULT_PREFIX.INVOICE) {
+    const value = await reserveInvoiceSerial(fy, tx);
+    return `${clean}/${fy}/${String(value).padStart(3, "0")}`;
+  }
 
   for (let attempt = 0; attempt < 100; attempt += 1) {
     const value = await reserveNextValue(kind, fy, tx);
