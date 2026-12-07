@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/verify-cloudflare.yml"
       - "src/**"
+      - "scripts/test-prisma-request-isolation.cjs"
       - "prisma/**"
       - "next.config.mjs"
       - "open-next.config.ts"
@@ -31,6 +32,7 @@ jobs:
           node-version: "22"
           cache: "npm"
       - run: npm ci
+      - run: node scripts/test-prisma-request-isolation.cjs
       - run: npx prisma generate
       - run: npm run cf:build
       - run: npx wrangler deploy --dry-run --outdir=.wrangler-dry
