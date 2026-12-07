@@ -25,13 +25,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { createExpense, deleteExpense } from "@/lib/actions/expense-actions";
+import { siteExpenseReport } from "@/lib/expense-report";
 import { useAction } from "@/hooks/use-action";
 import { formatDate, formatINR } from "@/lib/utils";
 import { uploadDocumentFile } from "@/lib/supabase/storage";
 import { toast } from "@/lib/toast";
 import type { ExpenseListItem, SalaryCostListItem } from "@/lib/queries/expenses";
 
-const CATEGORIES = ["MATERIAL", "LABOUR", "FUEL", "TRANSPORT", "EQUIPMENT", "MISC"] as const;
+const CATEGORIES = ["MATERIAL", "LABOUR", "FUEL", "TRANSPORT", "EQUIPMENT", "MISC", "FOOD", "SITE_TRANSPORT", "OFFICE", "MARKETING"] as const;
 const TYPES = [
   ["EXPENSE", "General Expense"],
   ["VENDOR_PAYMENT", "Direct Vendor Payment"],
@@ -56,7 +57,7 @@ function monthEnd(value: string) {
   if (!value) return "";
   const [y, m] = value.split("-").map(Number);
   if (!Number.isFinite(y) || !Number.isFinite(m)) return "";
-  return new Date(y!, m!, 0).toISOString().slice(0, 10);
+  return new Date(Date.UTC(y!, m!, 0)).toISOString().slice(0, 10);
 }
 function monthValue(date: string) {
   return date.slice(0, 7);
@@ -78,8 +79,9 @@ function dayLabel(date: string | Date) {
 }
 
 export function ExpensesClient({
-  expenses,
-  salaryCosts,
+  expenses: allExpenses,
+  salaryCosts: allSalaryCosts,
+  pendingItems,
   sites,
   vendors,
   purchaseOrders,
@@ -90,6 +92,7 @@ export function ExpensesClient({
 }: {
   expenses: ExpenseListItem[];
   salaryCosts: SalaryCostListItem[];
+  pendingItems: { siteId: string | null; amount: number; date: string }[];
   sites: SiteOption[];
   vendors: VendorOption[];
   purchaseOrders: POOption[];
@@ -99,6 +102,12 @@ export function ExpensesClient({
   toDate: string;
 }) {
   const router = useRouter();
+  const [siteFilter, setSiteFilter] = React.useState("ALL");
+  const reportSites = new Map(sites.map(s => [s.id, s.siteCode ? `${s.siteCode} · ${s.name}` : s.name]));
+  for (const e of [...allExpenses, ...allSalaryCosts]) if (e.site && !reportSites.has(e.site.id)) reportSites.set(e.site.id, e.site.siteCode ? `${e.site.siteCode} · ${e.site.name}` : e.site.name);
+  const { expenses, salaryCosts, outflows, recoveries, transfers, salaryCost, netCost, employeeCost, pendingAmount } = siteExpenseReport(allExpenses, allSalaryCosts, pendingItems, siteFilter, fromDate, toDate);
+  const siteLabel = siteFilter === "ALL" ? "All sites" : siteFilter === "GENERAL" ? "General / no site" : reportSites.get(siteFilter) || "Selected site";
+
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
   const [fromMonth, setFromMonth] = React.useState(monthValue(fromDate));
@@ -176,12 +185,6 @@ export function ExpensesClient({
       .some((v) => String(v).toLowerCase().includes(normalizedSearch));
   });
 
-  const counted = expenses.filter((e) => e.transactionType !== "INTERNAL_TRANSFER");
-  const outflows = counted.filter((e) => e.transactionType !== "REFUND_RECOVERY").reduce((sum, e) => sum + e.amount, 0);
-  const recoveries = counted.filter((e) => e.transactionType === "REFUND_RECOVERY").reduce((sum, e) => sum + e.amount, 0);
-  const transfers = expenses.filter((e) => e.transactionType === "INTERNAL_TRANSFER").reduce((sum, e) => sum + e.amount, 0);
-  const salaryCost = salaryCosts.reduce((sum, e) => sum + e.amount, 0);
-  const netCost = outflows - recoveries + salaryCost;
   const missingBills = expenses.filter((e) => e.documentStatus === "DOCUMENT_PENDING");
 
   const reportRows = React.useMemo(() => {
@@ -189,9 +192,9 @@ export function ExpensesClient({
       .filter((e) => e.transactionType !== "INTERNAL_TRANSFER")
       .map((e) => ({
         date: new Date(e.date),
-        source: "Expenses & Payments",
+        source: e.source === "EMPLOYEE_LINK" ? "Employee Link" : "Expenses & Payments",
         businessUnit: e.businessUnit,
-        site: e.site?.name || "UNASSIGNED / GENERAL",
+        site: e.site ? (reportSites.get(e.site.id) || e.site.name) : "UNASSIGNED / GENERAL",
         type: pretty(e.transactionType),
         category: pretty(e.category),
         payee: e.payee || e.vendor?.name || "",
@@ -205,7 +208,7 @@ export function ExpensesClient({
       date: new Date(s.date),
       source: "Salary Archive",
       businessUnit: s.businessUnit,
-      site: s.site?.name || s.label,
+      site: s.site ? (reportSites.get(s.site.id) || s.site.name) : s.label,
       type: s.type === "CASH_LABOUR" ? "Cash Labour" : "Salary Cost",
       category: "Labour",
       payee: s.type === "CASH_LABOUR" ? "Rattilal Labour" : "",
@@ -242,7 +245,7 @@ export function ExpensesClient({
     const summaryAoA: (string | number)[][] = [
       ["RATNESWAR ENGINEERING"],
       ["EXPENSES & PAYMENTS — MANAGEMENT REPORT"],
-      [`Reporting Period: ${dayLabel(fromDate)} to ${dayLabel(toDate)}`],
+      [`Reporting Period: ${dayLabel(fromDate)} to ${dayLabel(toDate)} | ${siteLabel}`],
       [],
       ["KEY SUMMARY", "VALUE"],
       ["Direct / Field / Vendor Outflows", outflows],
@@ -257,6 +260,9 @@ export function ExpensesClient({
       [],
       ["CATEGORY", "NET AMOUNT"],
       ...Array.from(summaryByCategory.entries()).sort((a, b) => b[1] - a[1]).map(([c, v]) => [c, v]),
+      [],
+      ["APPROVED EMPLOYEE EXPENSES (ALREADY INCLUDED)", employeeCost],
+      ["PENDING EMPLOYEE CLAIMS (NOT COUNTED)", pendingAmount],
       [],
       ["CONTROL NOTE"],
       ["Internal transfers are recorded for traceability but are not counted as company expenses. Salary is read from the final monthly salary archive; Rattilal cash labour remains a separate cash-labour cost and is not included in employee gross salary."],
@@ -303,7 +309,10 @@ export function ExpensesClient({
       }
       const totalRow = aoa.length;
       if (ws[`L${totalRow}`]) ws[`L${totalRow}`].z = '₹#,##0.00;[Red]-₹#,##0.00';
-      XLSX.utils.book_append_sheet(wb, ws, safeSheetName(site));
+      const base = safeSheetName(site);
+      let name = base;
+      for (let suffix = 2; wb.SheetNames.includes(name) || ["DIRECT & MANUAL", "DATA LEDGER"].includes(name); suffix++) name = `${base.slice(0, 26)}_${suffix}`;
+      XLSX.utils.book_append_sheet(wb, ws, name);
     }
 
     const transferRows = expenses.filter((e) => e.transactionType === "INTERNAL_TRANSFER");
@@ -327,7 +336,7 @@ export function ExpensesClient({
     ledger["!autofilter"] = { ref: `A1:L${1 + reportRows.length}` };
     XLSX.utils.book_append_sheet(wb, ledger, "DATA LEDGER");
 
-    XLSX.writeFile(wb, `Ratneswar_Expenses_Payments_${cleanFilePart(fromDate)}_to_${cleanFilePart(toDate)}.xlsx`, { compression: true });
+    XLSX.writeFile(wb, `Ratneswar_Expenses_Payments_${cleanFilePart(siteLabel)}_${cleanFilePart(fromDate)}_to_${cleanFilePart(toDate)}.xlsx`, { compression: true });
   }
 
   return (
@@ -342,12 +351,14 @@ export function ExpensesClient({
             <div className="space-y-1"><Label className="text-xs">From month</Label><Input type="month" value={fromMonth} onChange={(e) => setFromMonth(e.target.value)} className="w-[165px]" /></div>
             <div className="space-y-1"><Label className="text-xs">To month</Label><Input type="month" value={toMonth} onChange={(e) => setToMonth(e.target.value)} className="w-[165px]" /></div>
             <Button variant="outline" onClick={applyPeriod}>Apply</Button>
+            <div className="space-y-1"><Label className="text-xs">Site / Project</Label><Select value={siteFilter} onValueChange={setSiteFilter}><SelectTrigger className="w-[210px]"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ALL">All sites</SelectItem><SelectItem value="GENERAL">General / no site</SelectItem>{Array.from(reportSites).map(([id,label]) => <SelectItem key={id} value={id}>{label}</SelectItem>)}</SelectContent></Select></div>
             <Button variant="outline" onClick={exportExcel}><FileSpreadsheet className="h-4 w-4" /> Export Excel</Button>
             <Button variant="outline" onClick={() => window.print()}><Printer className="h-4 w-4" /> Print / PDF</Button>
           </div>
         </div>
       </Card>
 
+      <Card className="border-blue-200 bg-blue-50/60 p-4"><p className="text-sm font-semibold text-blue-900">{siteLabel} · {fromDate.slice(0,7)} to {toDate.slice(0,7)}</p><div className="mt-2 grid gap-3 sm:grid-cols-3"><div><p className="text-xs text-slate-600">Approved employee expenses (included in net cost)</p><p className="text-lg font-bold">{formatINR(employeeCost)}</p></div><div><p className="text-xs text-slate-600">Pending employee claims (not counted)</p><p className="text-lg font-bold text-amber-700">{formatINR(pendingAmount)}</p></div><div><p className="text-xs text-slate-600">Total recorded site cost</p><p className="text-lg font-bold text-blue-800">{formatINR(netCost)}</p></div></div></Card>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Card className="border-slate-200 p-4"><p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Direct / Field Outflows</p><p className="mt-2 text-xl font-bold text-slate-950">{formatINR(outflows)}</p><p className="mt-1 text-[11px] text-slate-400">Excludes internal transfers</p></Card>
         <Card className="border-slate-200 p-4"><p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Salary & Manpower</p><p className="mt-2 text-xl font-bold text-slate-950">{formatINR(salaryCost)}</p><p className="mt-1 text-[11px] text-slate-400">From final salary archive</p></Card>
@@ -395,11 +406,11 @@ export function ExpensesClient({
                 <TableCell className="whitespace-nowrap text-xs">{formatDate(expense.date)}</TableCell>
                 <TableCell><p className="text-sm font-medium">{expense.site?.name || expense.businessUnit}</p><p className="text-[11px] text-slate-400">{expense.site ? expense.businessUnit : "General / no site"}</p></TableCell>
                 <TableCell><Badge variant={expense.transactionType === "INTERNAL_TRANSFER" ? "outline" : expense.isMajor ? "warning" : "secondary"}>{pretty(expense.transactionType)}</Badge></TableCell>
-                <TableCell className="max-w-[320px]"><p className="truncate text-sm font-medium">{expense.payee || expense.vendor?.name || expense.description}</p><p className="truncate text-[11px] text-slate-500">{expense.description}</p>{expense.purchaseOrder && <p className="mt-0.5 text-[10px] text-blue-600">PO {expense.purchaseOrder.poNo}</p>}</TableCell>
+                <TableCell className="max-w-[320px]"><p className="truncate text-sm font-medium">{expense.payee || expense.vendor?.name || expense.description}</p><p className="truncate text-[11px] text-slate-500">{expense.description}</p>{expense.source === "EMPLOYEE_LINK" && <p className="text-[10px] text-blue-700">Employee claim · Approved</p>}{expense.purchaseOrder && <p className="mt-0.5 text-[10px] text-blue-600">PO {expense.purchaseOrder.poNo}</p>}</TableCell>
                 <TableCell><p className="text-xs">{expense.paymentMode || "—"}</p><p className="text-[10px] text-slate-400">{expense.bankReference || ""}</p></TableCell>
                 <TableCell><Badge variant={expense.documentStatus === "DOCUMENT_PENDING" ? "warning" : expense.documentStatus === "AVAILABLE" || expense.documentStatus === "VERIFIED" ? "success" : "outline"}>{pretty(expense.documentStatus)}</Badge></TableCell>
                 <TableCell className={`text-right font-mono text-sm font-semibold ${expense.transactionType === "INTERNAL_TRANSFER" ? "text-slate-400" : expense.transactionType === "REFUND_RECOVERY" ? "text-emerald-700" : ""}`}>{expense.transactionType === "REFUND_RECOVERY" ? "−" : ""}{formatINR(expense.amount)}</TableCell>
-                <TableCell>{canDelete && <button onClick={() => remove(expense.id)} className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Delete record"><Trash2 className="h-4 w-4" /></button>}</TableCell>
+                <TableCell>{canDelete && expense.source !== "EMPLOYEE_LINK" && <button onClick={() => remove(expense.id)} className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Delete record"><Trash2 className="h-4 w-4" /></button>}</TableCell>
               </TableRow>
             ))}
             {!visibleExpenses.length && <TableRow><TableCell colSpan={8} className="py-12 text-center text-sm text-slate-400">No expense/payment records in this period.</TableCell></TableRow>}
@@ -410,7 +421,7 @@ export function ExpensesClient({
       <div id="print-doc" className="expense-management-report rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-start justify-between gap-6 border-b border-slate-200 pb-4">
           <div className="flex items-center gap-3"><img src="/brand/ratneswar-symbol.png" alt="Ratneswar" className="h-11 w-11 object-contain" /><div><p className="text-lg font-bold text-slate-950">Ratneswar Engineering</p><p className="text-[11px] uppercase tracking-[.16em] text-slate-500">Expenses & Payments — Management Summary</p></div></div>
-          <div className="text-right text-xs text-slate-500"><p className="font-semibold text-slate-800">{dayLabel(fromDate)} — {dayLabel(toDate)}</p><p>Generated from ERP records</p></div>
+          <div className="text-right text-xs text-slate-500"><p className="font-semibold text-slate-800">{dayLabel(fromDate)} — {dayLabel(toDate)}</p><p>Generated from ERP records · {siteLabel}</p></div>
         </div>
         <div className="grid grid-cols-2 gap-3 py-4 md:grid-cols-5">
           {[ ["Direct Outflows", outflows], ["Salary / Manpower", salaryCost], ["Recoveries", recoveries], ["Net Cost", netCost], ["Internal Transfers*", transfers] ].map(([label, value]) => <div key={String(label)} className="rounded-xl border border-slate-200 p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{label}</p><p className="mt-1 font-mono text-base font-bold text-slate-900">₹{money(Number(value))}</p></div>)}
