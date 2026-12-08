@@ -56,9 +56,9 @@ const contractSchema = z.object({
 
 const monthlyInvoiceSchema = z.object({
   contractId: z.string().min(1),
-  billingMonth: z.string().regex(/^\d{4}-\d{2}$/),
+  billingMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
   date: z.coerce.date(),
-  lines: z.array(lineSchema).min(1),
+  runningAccount: z.string().trim().max(50).optional(),
 });
 
 function clean<T extends Record<string, unknown>>(data: T): T {
@@ -99,14 +99,13 @@ export async function createBillingContract(input: z.infer<typeof contractSchema
   const site = await prisma.site.findUnique({ where: { id: data.siteId } });
   if (!site) return fail("Site not found.");
   const buyerClientId = data.clientId || site.clientId;
-  const issuerId = site.ownership === "SUBCONTRACT" ? (data.subcontractorId || site.subcontractorId) : null;
+  const issuerId = data.subcontractorId || null;
   if (!buyerClientId) return fail("Select the actual client / buyer for this site.");
-  if (site.ownership === "SUBCONTRACT" && !issuerId) return fail("Select the legal billing issuer (Vikas / Ascent / other subcontractor) for this site.");
 
   const contract = await prisma.billingContract.create({
     data: {
       ...clean(data),
-      billToType: "CLIENT",
+      billToType: issuerId ? "SUBCONTRACTOR" : "CLIENT",
       clientId: buyerClientId,
       subcontractorId: issuerId,
       lineTemplates: { create: lines.map((line, index) => ({ ...clean(line), sortOrder: index })) },
@@ -131,16 +130,15 @@ export async function updateBillingContract(id: string, input: z.infer<typeof co
   const site = await prisma.site.findUnique({ where: { id: data.siteId } });
   if (!site) return fail("Site not found.");
   const buyerClientId = data.clientId || site.clientId;
-  const issuerId = site.ownership === "SUBCONTRACT" ? (data.subcontractorId || site.subcontractorId) : null;
+  const issuerId = data.subcontractorId || null;
   if (!buyerClientId) return fail("Select the actual client / buyer for this site.");
-  if (site.ownership === "SUBCONTRACT" && !issuerId) return fail("Select the legal billing issuer for this subcontract site.");
   const contract = await prisma.$transaction(async (tx) => {
     await tx.billingLineTemplate.deleteMany({ where: { billingContractId: id } });
     return tx.billingContract.update({
       where: { id },
       data: {
         ...clean(data),
-        billToType: "CLIENT",
+        billToType: issuerId ? "SUBCONTRACTOR" : "CLIENT",
         clientId: buyerClientId,
         subcontractorId: issuerId,
         lineTemplates: { create: lines.map((line, index) => ({ ...clean(line), sortOrder: index })) },
@@ -173,29 +171,24 @@ function monthRange(month: string, cycleStartDay = 1) {
   return { start, end };
 }
 
-export async function generateMonthlyInvoice(input: z.infer<typeof monthlyInvoiceSchema>) {
-  const { user, error } = await authorize("billing", "create");
-  if (!user) return error;
+async function prepareMonthlyBill(input: unknown) {
   const parsed = monthlyInvoiceSchema.safeParse(input);
   if (!parsed.success) return zodError(parsed.error);
 
   const contract = await prisma.billingContract.findUnique({
     where: { id: parsed.data.contractId },
-    include: { site: { include: { clientAccount: true, subcontractor: true } }, client: true, subcontractor: true },
+    include: { site: { include: { clientAccount: true } }, client: true, subcontractor: true, lineTemplates: { where: { active: true }, orderBy: { sortOrder: "asc" } } },
   });
   if (!contract || !contract.active) return fail("Billing contract not found or inactive.");
 
-  // Buyer is always the actual client/customer. For subcontract SSNNL sites,
-  // the subcontractor is the legal invoice issuer, never the buyer.
+  // The legal issuer and the buyer are independent choices on each saved template.
   const buyer = contract.client ?? contract.site.clientAccount;
   if (!buyer) return fail("The client / buyer is missing from this billing contract or site.");
-  const issuer = contract.site.ownership === "SUBCONTRACT" ? (contract.subcontractor ?? contract.site.subcontractor) : null;
-  if (contract.site.ownership === "SUBCONTRACT" && !issuer) return fail("The legal billing issuer is missing for this subcontract site.");
+  const issuer = contract.subcontractor;
 
-  const existing = await prisma.invoice.findFirst({ where: { billingContractId: contract.id, billingMonth: parsed.data.billingMonth } });
-  if (existing) return fail(`Invoice ${existing.invoiceNo} already exists for ${parsed.data.billingMonth}.`);
-
-  const computed = parsed.data.lines.map((line, index) => {
+  if (!contract.lineTemplates.length) return fail("Add line items to this billing template first.");
+  const computed = contract.lineTemplates.map(({ category, description, testingDescription, hsnCode, unit, quantity, rate, gstPercent }, index) => {
+    const line = { workCategory: category, description, testingDescription, hsnCode, unit, quantity: Number(quantity), rate: Number(rate), gstPercent: Number(gstPercent) };
     const amount = Math.round(line.quantity * line.rate * 100) / 100;
     const taxAmount = Math.round(amount * line.gstPercent) / 100;
     return { ...line, sortOrder: index, amount, taxAmount };
@@ -208,62 +201,85 @@ export async function generateMonthlyInvoice(input: z.infer<typeof monthlyInvoic
   const dueDate = new Date(parsed.data.date);
   dueDate.setDate(dueDate.getDate() + contract.creditDays);
 
-  const invoice = await prisma.$transaction(async (tx) => {
-    const invoiceNo = await generateDocumentNumber("INVOICE", parsed.data.date, tx);
-    return tx.invoice.create({
-      data: {
-        invoiceNo,
-        date: parsed.data.date,
-        dueDate,
-        invoiceType: issuer ? "SUBCONTRACT" : "MONTHLY_SITE",
-        billingMonth: parsed.data.billingMonth,
-        periodFrom: start,
-        periodTo: end,
-        buyerName: buyer.legalName || buyer.name,
-        buyerAddress: buyer.address,
-        buyerGstin: buyer.gstin,
-        buyerPan: buyer.pan,
-        placeOfSupply: "Gujarat",
-        referenceNo: contract.contractNo,
-        referenceDate: contract.startDate,
-        poRefNo: contract.buyerOrderNo,
-        buyerOrderDate: contract.buyerOrderDate,
-        destination: contract.destination || contract.site.defaultDestination || contract.site.name,
-        tenderNo: contract.tenderNo || contract.site.defaultTenderNo,
-        dispatchThrough: "Service / Site Execution",
-        paymentTerms: contract.paymentTerms || contract.site.defaultPaymentTerms || `Within ${contract.creditDays} Days`,
-        termsOfDelivery: `Monthly services for ${contract.site.name} as per approved scope and contract.`,
-        remarks: contract.notes,
-        gstType: contract.gstType,
-        taxableValue,
-        taxAmount,
-        grandTotal,
-        status: "GENERATED",
-        siteId: contract.siteId,
-        clientId: buyer.id,
-        subcontractorId: issuer?.id ?? null,
-        billingContractId: contract.id,
-        bankAccountId: defaultBank?.id ?? null,
-        includeSignature: false,
-        signatureAssetId: null,
-        createdById: user.id,
-        items: { create: computed.map((line) => ({ ...line })) },
-      },
-    });
-  });
+  const fields = {
+    date: parsed.data.date,
+    dueDate,
+    invoiceType: issuer ? "SUBCONTRACT" as const : "MONTHLY_SITE" as const,
+    billingMonth: parsed.data.billingMonth,
+    periodFrom: start,
+    periodTo: end,
+    buyerName: buyer.legalName || buyer.name,
+    buyerAddress: buyer.address,
+    buyerGstin: buyer.gstin,
+    buyerPan: buyer.pan,
+    placeOfSupply: "Gujarat",
+    referenceNo: [contract.contractNo, parsed.data.runningAccount].filter(Boolean).join(" / ") || null,
+    referenceDate: contract.startDate,
+    poRefNo: contract.buyerOrderNo,
+    buyerOrderDate: contract.buyerOrderDate,
+    destination: contract.destination || contract.site.defaultDestination || contract.site.name,
+    tenderNo: contract.tenderNo || contract.site.defaultTenderNo,
+    dispatchThrough: "Service / Site Execution",
+    paymentTerms: contract.paymentTerms || contract.site.defaultPaymentTerms || `Within ${contract.creditDays} Days`,
+    termsOfDelivery: `Monthly services for ${contract.site.name} as per approved scope and contract.`,
+    remarks: contract.notes,
+    gstType: contract.gstType,
+    taxableValue,
+    taxAmount,
+    grandTotal,
+    siteId: contract.siteId,
+    clientId: buyer.id,
+    subcontractorId: issuer?.id ?? null,
+    billingContractId: contract.id,
+    bankAccountId: defaultBank?.id ?? null,
+    includeSignature: false,
+    signatureAssetId: null,
+  };
+  return { ok: true as const, fields: { ...fields, status: "GENERATED" as const },
+    contract, issuer, defaultBank, computed };
+}
 
-  await prisma.auditLog.create({
-    data: {
-      action: "MONTHLY_INVOICE_GENERATED",
-      entityType: "Invoice",
-      entityId: invoice.id,
-      userId: user.id,
-      metadata: { billingMonth: parsed.data.billingMonth, siteId: contract.siteId, contractId: contract.id },
-    },
+export async function previewMonthlyProforma(input: z.input<typeof monthlyInvoiceSchema>) {
+  const { user, error } = await authorize("billing", "create");
+  if (!user) return error;
+  const bill = await prepareMonthlyBill(input);
+  if (!bill.ok) return fail(bill.error);
+  return { ok: true as const, data: {
+    ...bill.fields, invoiceNo: "", subcontractor: bill.issuer, bankAccount: bill.defaultBank,
+    site: bill.contract.site, signaturePreviewUrl: null,
+    items: bill.computed.map((line, index) => ({ ...line, id: String(index) })),
+  } };
+}
+
+export async function generateMonthlyInvoice(input: z.input<typeof monthlyInvoiceSchema>) {
+  const { user, error } = await authorize("billing", "create");
+  if (!user) return error;
+  const bill = await prepareMonthlyBill(input);
+  if (!bill.ok) return fail(bill.error);
+  const { fields, computed, contract } = bill;
+
+  const result = await prisma.$transaction(async tx => {
+    const lockKey = `monthly-billing:${contract.id}:${fields.billingMonth}`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+    const existing = await tx.invoice.findFirst({
+      where: { billingContractId: contract.id, billingMonth: fields.billingMonth },
+      select: { id: true, invoiceNo: true },
+    });
+    if (existing) return existing;
+    const invoiceNo = await generateDocumentNumber("INVOICE", fields.date, tx);
+    const invoice = await tx.invoice.create({
+      data: { ...fields, invoiceNo, createdById: user.id, items: { create: computed } },
+      select: { id: true, invoiceNo: true },
+    });
+    await tx.auditLog.create({
+      data: { action: "MONTHLY_INVOICE_GENERATED", entityType: "Invoice", entityId: invoice.id, userId: user.id,
+        metadata: { billingMonth: fields.billingMonth, siteId: contract.siteId, contractId: contract.id } },
+    });
+    return invoice;
   });
   revalidatePath("/billing");
   revalidatePath("/invoices");
-  return ok(invoice);
+  return ok(result);
 }
 
 export async function updateClient(id: string, input: z.infer<typeof partySchema>) {

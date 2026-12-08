@@ -22,6 +22,7 @@ import {
   generateMonthlyInvoice,
   updateBillingContract,
 } from "@/lib/actions/billing-actions";
+import type { BillingTemplateSource } from "@/lib/queries/invoices";
 import type { BillingCenterData } from "@/lib/queries/billing";
 import { formatINR } from "@/lib/utils";
 
@@ -115,28 +116,27 @@ function PartyDialog({ type }: { type: "client" | "subcontractor" }) {
   );
 }
 
-function ContractDialog({ data, contract }: { data: BillingCenterData; contract?: BillingCenterData["contracts"][number] }) {
+function ContractDialog({ data, contract, source }: { data: BillingCenterData; contract?: BillingCenterData["contracts"][number]; source?: BillingTemplateSource }) {
   const router = useRouter();
-  const [open, setOpen] = React.useState(false);
+  const [open, setOpen] = React.useState(Boolean(source));
   const isEdit = Boolean(contract);
   const [form, setForm] = React.useState({
-    contractNo: contract?.contractNo ?? "",
-    title: contract?.title ?? "",
-    siteId: contract?.siteId ?? data.sites[0]?.id ?? "",
-    billToType: contract?.billToType ?? "CLIENT",
-    clientId: contract?.clientId ?? data.clients[0]?.id ?? "",
-    subcontractorId: contract?.subcontractorId ?? data.subcontractors[0]?.id ?? "",
-    startDate: contract?.startDate ? new Date(contract.startDate).toISOString().slice(0, 10) : "",
+    contractNo: contract?.contractNo ?? source?.referenceNo ?? "",
+    title: contract?.title ?? source?.buyerName ?? "",
+    siteId: contract?.siteId ?? (source ? source.siteId ?? "" : data.sites[0]?.id ?? ""),
+    clientId: contract?.clientId ?? (source ? source.clientId ?? "" : data.clients[0]?.id ?? ""),
+    subcontractorId: contract?.subcontractorId ?? source?.subcontractorId ?? "",
+    startDate: contract?.startDate ? new Date(contract.startDate).toISOString().slice(0, 10) : source?.referenceDate ?? "",
     endDate: contract?.endDate ? new Date(contract.endDate).toISOString().slice(0, 10) : "",
-    paymentTerms: contract?.paymentTerms ?? "Within 30 Days",
+    paymentTerms: contract?.paymentTerms ?? source?.paymentTerms ?? "Within 30 Days",
     creditDays: String(contract?.creditDays ?? 30),
     cycleStartDay: String(contract?.cycleStartDay ?? 1),
-    destination: contract?.destination ?? "",
-    tenderNo: contract?.tenderNo ?? "",
-    buyerOrderNo: contract?.buyerOrderNo ?? "",
-    buyerOrderDate: contract?.buyerOrderDate ? new Date(contract.buyerOrderDate).toISOString().slice(0, 10) : "",
-    gstType: contract?.gstType ?? "SGST_CGST",
-    notes: contract?.notes ?? "",
+    destination: contract?.destination ?? source?.destination ?? "",
+    tenderNo: contract?.tenderNo ?? source?.tenderNo ?? "",
+    buyerOrderNo: contract?.buyerOrderNo ?? source?.poRefNo ?? "",
+    buyerOrderDate: contract?.buyerOrderDate ? new Date(contract.buyerOrderDate).toISOString().slice(0, 10) : source?.buyerOrderDate ?? "",
+    gstType: contract?.gstType ?? source?.gstType ?? "SGST_CGST",
+    notes: contract?.notes ?? source?.remarks ?? "",
   });
   const [lines, setLines] = React.useState<LineDraft[]>(contract?.lineTemplates.map((line) => ({
     category: line.category,
@@ -147,10 +147,13 @@ function ContractDialog({ data, contract }: { data: BillingCenterData; contract?
     quantity: String(line.quantity),
     rate: String(line.rate),
     gstPercent: String(line.gstPercent),
+  })) ?? source?.items.map(({ workCategory, description, testingDescription, hsnCode, unit, quantity, rate, gstPercent }) => ({
+    category: workCategory, description, testingDescription: testingDescription ?? "", hsnCode, unit,
+    quantity: String(quantity), rate: String(rate), gstPercent: String(gstPercent),
   })) ?? [emptyLine()]);
 
   const action = isEdit ? (input: Parameters<typeof createBillingContract>[0]) => updateBillingContract(contract!.id, input) : createBillingContract;
-  const { run, loading } = useAction(action, { successMessage: isEdit ? "Billing contract updated" : "Billing contract created", onSuccess: () => { setOpen(false); router.refresh(); } });
+  const { run, loading } = useAction(action, { successMessage: isEdit ? "Billing contract updated" : "Billing contract created", onSuccess: () => { setOpen(false); if (source) router.replace("/billing"); router.refresh(); } });
   function submit(e: React.FormEvent) {
     e.preventDefault();
     run({
@@ -170,17 +173,17 @@ function ContractDialog({ data, contract }: { data: BillingCenterData; contract?
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{isEdit ? <Button size="sm" variant="ghost"><Pencil /> Edit</Button> : <Button variant="gold"><Plus /> New Billing Contract</Button>}</DialogTrigger>
+      <DialogTrigger asChild>{isEdit ? <Button size="sm" variant="ghost"><Pencil /> Edit</Button> : <Button variant="gold"><Plus /> New Billing Template</Button>}</DialogTrigger>
       <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">
-        <DialogHeader><DialogTitle>{isEdit ? "Edit Billing Contract" : "Create Monthly Billing Contract"}</DialogTitle><DialogDescription>Select the actual buyer and, for subcontract sites, the legal invoice issuer. Each site can keep its own monthly billing-cycle start day.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{isEdit ? "Edit Billing Template" : "Create Billing Template"}</DialogTitle><DialogDescription>Select the actual buyer and, for subcontract sites, the legal invoice issuer. Each site can keep its own monthly billing-cycle start day.</DialogDescription></DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-5">
           <div className="grid gap-3 sm:grid-cols-3">
-            <div><Label>Contract / Reference No.</Label><Input value={form.contractNo} onChange={(e) => setForm({ ...form, contractNo: e.target.value })} /></div>
+            <div><Label>Fixed Reference No.</Label><Input value={form.contractNo} onChange={(e) => setForm({ ...form, contractNo: e.target.value })} /></div>
             <div className="sm:col-span-2"><Label>Contract Title</Label><Input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
             <div><Label>Site</Label><Select value={form.siteId} onValueChange={(v) => setForm({ ...form, siteId: v })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{data.sites.map((site) => <SelectItem key={site.id} value={site.id}>{site.siteCode ? `${site.siteCode} — ` : ""}{site.name}</SelectItem>)}</SelectContent></Select></div>
-            <div><Label>Actual Buyer / Bill To</Label><Select value={form.clientId} onValueChange={(v) => setForm({ ...form, clientId: v, billToType: "CLIENT" })}><SelectTrigger><SelectValue placeholder="Select client" /></SelectTrigger><SelectContent>{data.clients.map((client) => <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>)}</SelectContent></Select></div>
+            <div><Label>Actual Buyer / Bill To</Label><Select value={form.clientId} onValueChange={(v) => setForm({ ...form, clientId: v })}><SelectTrigger><SelectValue placeholder="Select client" /></SelectTrigger><SelectContent>{data.clients.map((client) => <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>)}</SelectContent></Select></div>
             <div><Label>Legal Invoice Issuer</Label><Select value={form.subcontractorId || "ratneswar"} onValueChange={(v) => setForm({ ...form, subcontractorId: v === "ratneswar" ? "" : v })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ratneswar">Ratneswar Engineering (direct)</SelectItem>{data.subcontractors.map((party) => <SelectItem key={party.id} value={party.id}>{party.legalName || party.name}</SelectItem>)}</SelectContent></Select></div>
-            <div><Label>Start Date</Label><Input type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} /></div>
+            <div><Label>Reference Date / Start Date</Label><Input type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} /></div>
             <div><Label>End Date</Label><Input type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} /></div>
             <div><Label>Credit Days</Label><Input type="number" value={form.creditDays} onChange={(e) => setForm({ ...form, creditDays: e.target.value })} /></div><div><Label>Billing Cycle Starts On</Label><Input type="number" min="1" max="28" value={form.cycleStartDay} onChange={(e) => setForm({ ...form, cycleStartDay: e.target.value })} /><p className="mt-1 text-[10px] text-muted-foreground">Example 23 = 23rd to 22nd next month.</p></div>
             <div><Label>Payment Terms</Label><Input value={form.paymentTerms} onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })} /></div>
@@ -192,60 +195,64 @@ function ContractDialog({ data, contract }: { data: BillingCenterData; contract?
             <div className="sm:col-span-3"><Label>Internal Notes</Label><Textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
           </div>
           <div><div className="mb-2 text-sm font-bold">Monthly Invoice Lines & Site-wise Rates</div><LineTemplateEditor lines={lines} onChange={setLines} /></div>
-          <DialogFooter><DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose><Button type="submit" variant="gold" loading={loading}>Save Contract</Button></DialogFooter>
+          <DialogFooter><DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose><Button type="submit" variant="gold" loading={loading}>Save Template</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
   );
 }
 
-function MonthlyInvoiceDialog({ data }: { data: BillingCenterData }) {
+function MonthlyInvoiceDialog({ data, initialContractId }: { data: BillingCenterData; initialContractId?: string }) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
-  const [contractId, setContractId] = React.useState(data.contracts[0]?.id ?? "");
-  const [billingMonth, setBillingMonth] = React.useState(new Date().toISOString().slice(0, 7));
-  const [date, setDate] = React.useState(new Date().toISOString().slice(0, 10));
+  const [contractId, setContractId] = React.useState(initialContractId ?? data.contracts[0]?.id ?? "");
+  const [date, setDate] = React.useState(() => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }));
+  const [billingMonth, setBillingMonth] = React.useState(() => date.slice(0, 7));
   const contract = data.contracts.find((item) => item.id === contractId);
-  const [lines, setLines] = React.useState<LineDraft[]>([]);
-
-  React.useEffect(() => {
-    if (!contract) return;
-    setLines(contract.lineTemplates.map((line) => ({
-      category: line.category,
-      description: line.description,
-      testingDescription: line.testingDescription ?? "",
-      hsnCode: line.hsnCode,
-      unit: line.unit,
-      quantity: String(line.quantity),
-      rate: String(line.rate),
-      gstPercent: String(line.gstPercent),
-    })));
-  }, [contractId]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  const raId = React.useId();
+  const [runningAccountOverride, setRunningAccount] = React.useState<string | null>(null);
+  const previous = Math.max(0, ...(contract?.invoices
+    .filter(invoice => invoice.billingMonth && invoice.billingMonth < billingMonth)
+    .map(invoice => Number(invoice.referenceNo?.match(/(?:^| \/ )RA[ -]*(\d+)$/i)?.[1] ?? 0)) ?? []));
+  const runningAccount = runningAccountOverride ?? (previous ? `RA-${previous + 1}` : "");
+  const lines = contract?.lineTemplates ?? [];
+  const ready = Boolean(contract && date && billingMonth && lines.length);
+  const proformaUrl = "/billing/proforma?" + new URLSearchParams({ contract: contractId, month: billingMonth, date, ra: runningAccount });
   const { run, loading } = useAction(generateMonthlyInvoice, {
     successMessage: "Monthly invoice generated",
     onSuccess: (invoice) => { setOpen(false); router.push(`/invoices/${invoice.id}`); router.refresh(); },
   });
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    run({ contractId, billingMonth, date: new Date(date), lines: lines.map((line) => ({ ...line, quantity: Number(line.quantity), rate: Number(line.rate), gstPercent: Number(line.gstPercent), testingDescription: line.testingDescription || null })) });
+    if (ready) run({ contractId, billingMonth, date: new Date(date), runningAccount });
   }
-  const total = lines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.rate || 0) * (1 + Number(line.gstPercent || 0) / 100), 0);
+  const total = lines.reduce((sum, line) => {
+    const taxablePaise = Math.round(line.quantity * line.rate * 100);
+    return sum + taxablePaise + Math.round(taxablePaise * line.gstPercent / 100);
+  }, 0) / 100;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild><Button variant="default"><FilePlus2 /> Generate Monthly Invoice</Button></DialogTrigger>
+      <DialogTrigger asChild><Button variant={initialContractId ? "outline" : "default"} size={initialContractId ? "sm" : "default"}><FilePlus2 /> {initialContractId ? "Bill this site" : "Generate Monthly Invoice"}</Button></DialogTrigger>
       <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">
-        <DialogHeader><DialogTitle>Generate Monthly Site Invoice</DialogTitle><DialogDescription>Select the site contract. The manually selected billing party, PO/tender fields and descriptions will fill automatically.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Generate Monthly Site Invoice</DialogTitle><DialogDescription>Select the site contract. Customer, issuer, reference, descriptions and rates come from the saved template.</DialogDescription></DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <div className="grid gap-3 sm:grid-cols-3">
-            <div className="sm:col-span-2"><Label>Billing Contract / Site</Label><Select value={contractId} onValueChange={setContractId}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{data.contracts.map((item) => <SelectItem key={item.id} value={item.id}>{item.site.siteCode ? `${item.site.siteCode} — ` : ""}{item.title} → {item.client?.name ?? item.subcontractor?.name}</SelectItem>)}</SelectContent></Select></div>
-            <div><Label>Invoice Date</Label><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-            <div><Label>Billing Month</Label><Input type="month" value={billingMonth} onChange={(e) => setBillingMonth(e.target.value)} /></div>
-            <div className="sm:col-span-2 rounded-lg bg-muted/40 px-4 py-3 text-sm"><b>Invoice To:</b> {contract?.client?.legalName || contract?.client?.name || contract?.subcontractor?.legalName || contract?.subcontractor?.name || "—"}<br /><span className="text-muted-foreground">Number is generated automatically and cannot be guessed or manually edited.</span></div>
+            <div className="sm:col-span-2"><Label>Billing Contract / Site</Label><Select value={contractId} onValueChange={value => { setContractId(value); setRunningAccount(null); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{data.contracts.map((item) => <SelectItem key={item.id} value={item.id}>{item.site.siteCode ? `${item.site.siteCode} — ` : ""}{item.title} → {item.client?.name ?? item.subcontractor?.name}</SelectItem>)}</SelectContent></Select></div>
+            <div><Label>Invoice Date</Label><Input required type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+            <div><Label>Billing Month</Label><Input required type="month" value={billingMonth} onChange={(e) => { setBillingMonth(e.target.value); setRunningAccount(null); }} /></div>
+            <div className="sm:col-span-2 rounded-lg bg-muted/40 px-4 py-3 text-sm"><b>Invoice To:</b> {contract?.client?.legalName || contract?.client?.name || "Select buyer in template"}<br />{contract && <span>Issued by · {contract.subcontractor?.legalName || contract.subcontractor?.name || "Ratneswar Engineering"}</span>}<br />{contract?.contractNo && <span>Fixed reference · {contract.contractNo}{contract.startDate && ` · ${new Date(contract.startDate).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}`}</span>}</div>
           </div>
-          <LineTemplateEditor lines={lines} onChange={setLines} />
+          <div><Label htmlFor={raId}>RA reference (optional)</Label>
+            <Input id={raId} value={runningAccount} maxLength={50} placeholder="RA-1, RA-2…" onChange={e => setRunningAccount(e.target.value)} />
+          </div>
+          <ul className="divide-y rounded-lg border px-4 text-sm">
+            {lines.map(line => <li key={line.id} className="flex justify-between gap-4 py-2">
+              <span className="whitespace-pre-wrap">{line.description}</span>
+              <span className="shrink-0">{line.quantity} {line.unit} × {formatINR(line.rate)}</span>
+            </li>)}
+          </ul>
           <div className="flex justify-end rounded-xl bg-primary px-5 py-4 text-primary-foreground"><div className="text-right"><div className="text-xs opacity-70">Estimated total including GST</div><div className="text-2xl font-black">{formatINR(total)}</div></div></div>
-          <DialogFooter><DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose><Button type="submit" variant="gold" loading={loading}>Generate Invoice</Button></DialogFooter>
+          <DialogFooter><DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>{ready && <Button variant="outline" asChild><Link href={proformaUrl} target="_blank" rel="noopener">Preview PI</Link></Button>}<Button type="submit" variant="gold" disabled={!ready} loading={loading}>Generate Invoice</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
@@ -254,12 +261,12 @@ function MonthlyInvoiceDialog({ data }: { data: BillingCenterData }) {
 
 type BillingCapabilities = { create: boolean; edit: boolean };
 
-export function BillingCenter({ data, capabilities }: { data: BillingCenterData; capabilities: BillingCapabilities }) {
+export function BillingCenter({ data, capabilities, source }: { data: BillingCenterData; capabilities: BillingCapabilities; source?: BillingTemplateSource }) {
   return (
     <div className="flex flex-col gap-6">
       {capabilities.create && <div className="flex flex-wrap gap-2">
         {capabilities.create && <MonthlyInvoiceDialog data={data} />}
-        {capabilities.create && <ContractDialog data={data} />}
+        {capabilities.create && <ContractDialog data={data} source={source} />}
         {capabilities.create && <PartyDialog type="client" />}
         {capabilities.create && <PartyDialog type="subcontractor" />}
       </div>}
@@ -272,9 +279,9 @@ export function BillingCenter({ data, capabilities }: { data: BillingCenterData;
       </div>
 
       <Tabs defaultValue="contracts">
-        <TabsList><TabsTrigger value="contracts">Site Billing Contracts</TabsTrigger><TabsTrigger value="sites">Direct / Subcontract Sites</TabsTrigger><TabsTrigger value="masters">Client Masters</TabsTrigger><TabsTrigger value="invoices">Recent Monthly Invoices</TabsTrigger></TabsList>
+        <TabsList><TabsTrigger value="contracts">Billing Templates</TabsTrigger><TabsTrigger value="sites">Direct / Subcontract Sites</TabsTrigger><TabsTrigger value="masters">Client Masters</TabsTrigger><TabsTrigger value="invoices">Recent Monthly Invoices</TabsTrigger></TabsList>
         <TabsContent value="contracts">
-          <TableContainer><Table><TableHeader><TableRow><TableHead>Site / Contract</TableHead><TableHead>Billing Party</TableHead><TableHead>Type</TableHead><TableHead>Lines</TableHead><TableHead>Last Invoice</TableHead><TableHead /></TableRow></TableHeader><TableBody>{data.contracts.map((contract) => <TableRow key={contract.id}><TableCell><div className="font-semibold">{contract.site.siteCode ? `${contract.site.siteCode} — ` : ""}{contract.site.name}</div><div className="text-xs text-muted-foreground">{contract.contractNo || contract.title}</div></TableCell><TableCell>{contract.client?.name ?? contract.subcontractor?.name ?? "—"}</TableCell><TableCell><Badge variant={contract.billToType === "CLIENT" ? "success" : "info"}>{contract.billToType === "CLIENT" ? "DIRECT" : "SUBCONTRACT"}</Badge></TableCell><TableCell>{contract.lineTemplates.length}</TableCell><TableCell>{contract.invoices[0] ? <Link className="font-mono text-xs text-primary underline" href={`/invoices/${contract.invoices[0].id}`}>{contract.invoices[0].invoiceNo}</Link> : "Not generated"}</TableCell><TableCell className="text-right">{capabilities.edit && <ContractDialog data={data} contract={contract} />}</TableCell></TableRow>)}</TableBody></Table></TableContainer>
+          <TableContainer><Table><TableHeader><TableRow><TableHead>Site / Contract</TableHead><TableHead>Billing Party</TableHead><TableHead>Type</TableHead><TableHead>Lines</TableHead><TableHead>Last Invoice</TableHead><TableHead /></TableRow></TableHeader><TableBody>{data.contracts.map((contract) => <TableRow key={contract.id}><TableCell><div className="font-semibold">{contract.site.siteCode ? `${contract.site.siteCode} — ` : ""}{contract.site.name}</div><div className="text-xs text-muted-foreground">{contract.contractNo || contract.title}</div></TableCell><TableCell>{contract.client?.name ?? contract.subcontractor?.name ?? "—"}</TableCell><TableCell><Badge variant={contract.billToType === "CLIENT" ? "success" : "info"}>{contract.billToType === "CLIENT" ? "DIRECT" : "SUBCONTRACT"}</Badge></TableCell><TableCell>{contract.lineTemplates.length}</TableCell><TableCell>{contract.invoices[0] ? <Link className="font-mono text-xs text-primary underline" href={`/invoices/${contract.invoices[0].id}`}>{contract.invoices[0].invoiceNo}</Link> : "Not generated"}</TableCell><TableCell className="text-right">{capabilities.create && <MonthlyInvoiceDialog data={data} initialContractId={contract.id} />} {capabilities.edit && <ContractDialog data={data} contract={contract} />}</TableCell></TableRow>)}</TableBody></Table></TableContainer>
         </TabsContent>
         <TabsContent value="sites">
           <TableContainer><Table><TableHeader><TableRow><TableHead>Site</TableHead><TableHead>Client</TableHead><TableHead>Execution</TableHead><TableHead>Subcontractor</TableHead><TableHead>Billing</TableHead><TableHead>Invoices</TableHead></TableRow></TableHeader><TableBody>{data.sites.map((site) => <TableRow key={site.id}><TableCell><Link href={`/sites/${site.id}`} className="font-semibold hover:underline">{site.siteCode ? `${site.siteCode} — ` : ""}{site.name}</Link><div className="text-xs text-muted-foreground">{site.location}</div></TableCell><TableCell>{site.clientAccount?.name ?? site.client}</TableCell><TableCell><Badge variant={site.ownership === "DIRECT" ? "success" : "info"}>{site.ownership}</Badge></TableCell><TableCell>{site.subcontractor?.name ?? "—"}</TableCell><TableCell>{site.monthlyBillingEnabled ? "Monthly" : site.billingMode}</TableCell><TableCell>{site._count.invoices}</TableCell></TableRow>)}</TableBody></Table></TableContainer>

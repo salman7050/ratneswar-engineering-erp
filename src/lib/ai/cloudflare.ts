@@ -1,4 +1,15 @@
 import "server-only";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+
+type WorkersAi = { run(model: string, input: { messages: CloudAiMessage[]; temperature: number; max_tokens: number }): Promise<{ response?: string } | string> };
+
+function workersAi() {
+  try {
+    return (getCloudflareContext().env as { AI?: WorkersAi }).AI;
+  } catch {
+    return undefined;
+  }
+}
 
 export type CloudAiMessage = { role: "system" | "user" | "assistant"; content: string };
 
@@ -9,13 +20,21 @@ interface CloudflareAiResponse {
 }
 
 export function cloudAiConfigured() {
-  return Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_AI_API_TOKEN);
+  return Boolean(workersAi() || (process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_AI_API_TOKEN));
 }
 
 export async function callCloudflareAI(
   messages: CloudAiMessage[],
   model = process.env.CLOUDFLARE_AI_MODEL || "@cf/zai-org/glm-4.7-flash"
 ): Promise<string> {
+  const binding = workersAi();
+  if (binding) {
+    const result = await binding.run(model, { messages, temperature: 0.1, max_tokens: 4096 });
+    const text = (typeof result === "string" ? result : result.response)?.trim();
+    if (text) return text;
+    throw new Error("Workers AI returned an empty response.");
+  }
+
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
   const token = process.env.CLOUDFLARE_AI_API_TOKEN;
   if (!accountId || !token) throw new Error("Cloud AI is not configured yet. Add the Cloudflare account ID and AI API token in hosting environment variables.");

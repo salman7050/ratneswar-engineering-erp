@@ -110,15 +110,19 @@ export async function runAiTool(toolName: string, input: ToolInput): Promise<{ s
     }
 
     case "generate_monthly_site_invoice": {
-      const contract = await prisma.billingContract.findFirst({
-        where: { active: true, site: { name: { contains: input.siteName, mode: "insensitive" } } },
-        include: { site: true, lineTemplates: { where: { active: true }, orderBy: { sortOrder: "asc" } } }
+      const candidates = await prisma.billingContract.findMany({
+        where: { active: true, OR: [
+          { title: { equals: input.siteName, mode: "insensitive" } },
+          { site: { name: { contains: input.siteName, mode: "insensitive" } } },
+          { site: { siteCode: { equals: input.siteName, mode: "insensitive" } } },
+        ] },
+        include: { site: true },
+        take: 2,
       });
-      if (!contract) return { summary: `No active monthly billing contract found for ${input.siteName}.`, data: null };
-      const result = await generateMonthlyInvoice({ contractId: contract.id, billingMonth: input.billingMonth, date: new Date(),
-        lines: contract.lineTemplates.map((line) => ({ category: line.category, description: line.description,
-          testingDescription: line.category === "TESTING" && input.testingDescription ? input.testingDescription : line.testingDescription,
-          hsnCode: line.hsnCode, unit: line.unit, quantity: Number(line.quantity), rate: Number(line.rate), gstPercent: Number(line.gstPercent) })) });
+      const [contract] = candidates;
+      if (!contract) return { summary: `No active monthly billing template found for ${input.siteName}.`, data: null };
+      if (candidates.length > 1) return { summary: "Multiple billing templates matched. Select the exact template on the Billing page.", data: null };
+      const result = await generateMonthlyInvoice({ contractId: contract.id, billingMonth: input.billingMonth, date: new Date() });
       if (!result.ok) return { summary: `Could not generate monthly invoice: ${result.error}`, data: null };
       return { summary: `Monthly invoice ${result.data.invoiceNo} generated for ${contract.site.name}.`, data: { id: result.data.id, invoiceNo: result.data.invoiceNo, url: `/invoices/${result.data.id}` } };
     }
