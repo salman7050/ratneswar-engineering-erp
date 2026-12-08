@@ -573,13 +573,12 @@
 /* The same invoice flows into A4 sheets in both copies. Let the print engine
    measure wrapped rows and keep the closing figures together when they fit. */
 .re-invoice-wrap { display: grid; justify-items: center; gap: 18px; min-width: 210mm; color: #111; font: 9pt/1.25 Arial, sans-serif; }
-.re-invoice-copy { width: 210mm; min-height: 297mm; box-sizing: border-box; padding: 29mm 9mm 14mm; background: white; overflow-wrap: anywhere; box-shadow: 0 4px 22px #172b4220; }
+.re-invoice-copy { width: 210mm; min-height: 297mm; box-sizing: border-box; padding: 29mm 12.5mm 14mm; background: white; overflow-wrap: anywhere; box-shadow: 0 4px 22px #172b4220; }
 .re-invoice-copy > header { position: relative; text-align: center; padding-bottom: 3mm; font-size: 14pt; }
 .re-invoice-copy > header i { position: absolute; right: 0; bottom: 3mm; font-size: 8pt; }
 .re-invoice-copy .invoice-meta-cell { min-height: 8mm; }
 .re-invoice-copy .invoice-seller,.re-invoice-copy .invoice-buyer { min-height: 22mm; }
 .re-invoice-copy .invoice-items-table { min-height: 0; table-layout: fixed; }
-.re-invoice-copy .invoice-items-table th:nth-last-child(2) { width: 10mm; }
 .re-invoice-copy .invoice-items-table td { white-space: pre-line; }
 .re-item-details { font-size: 9pt; font-style: italic; }
 .re-invoice-copy .invoice-items-table,.re-invoice-copy .invoice-tax-summary { font-size: 8pt; }
@@ -610,7 +609,25 @@
   .re-invoice-settlement,.re-invoice-copy tr { break-inside: avoid; }
 }
 
-.re-invoice-copy .invoice-items-table tbody td { padding-block: 2.4mm; }
-.re-invoice-copy .invoice-items-table tbody td:nth-child(2) { font-size: 9.5pt; line-height: 1.4; }
-.re-invoice-copy .invoice-items-table tbody td:not(:nth-child(2)) { vertical-align: middle; }
-.re-invoice-copy .invoice-items-table tbody td:last-child { font-variant-numeric: tabular-nums; }
+.re-invoice-copy .invoice-items-table .w-sl { width: 6mm; }
+.re-invoice-copy .invoice-items-table .w-hsn,
+.re-invoice-copy .invoice-items-table .w-qty,
+.re-invoice-copy .invoice-items-table .w-rate { width: 18.5mm; }
+.re-invoice-copy .invoice-items-table .w-testing { width: 33mm; }
+.re-invoice-copy .invoice-items-table th:nth-last-child(2) { width: 8mm; }
+.re-invoice-copy .invoice-items-table thead th { background: white; }
+.re-invoice-copy .invoice-items-table tbody tr { height: 13mm; }
+.re-invoice-copy .invoice-items-table tbody td {
+  padding-block: 2.6mm;
+  vertical-align: top;
+}
+.re-invoice-copy .invoice-items-table tbody td:nth-child(2) {
+  padding-inline: 2.5mm;
+  font-size: 10pt;
+  line-height: 1.36;
+}
+.re-invoice-copy .re-item-details { margin-top: .6mm; font-size: 10pt; }
+.re-invoice-copy .invoice-items-table tbody td:last-child {
+  font-size: 9.5pt;
+  font-variant-numeric: tabular-nums;
+}

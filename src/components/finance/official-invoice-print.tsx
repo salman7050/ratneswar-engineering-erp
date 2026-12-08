@@ -114,12 +114,22 @@ export function OfficialInvoicePrint({ invoice, company, proforma = false }: { i
       <table className="invoice-items-table">
         <thead><tr><th className="w-sl">Sl<br />No.</th><th>Particulars</th>{hasTesting && <th className="w-testing">KVI / KV Testing Description</th>}<th className="w-hsn">HSN/SAC</th><th className="w-qty">Quantity</th><th className="w-rate">Rate</th><th>Unit</th><th className="w-amount">Amount</th></tr></thead>
         <tbody>
-          {invoice.items.map((item, index) => <tr key={item.id}>
-            <td className="center">{index + 1}</td>
-            <td><strong>{item.description.split("\n")[0]}</strong><div className="re-item-details">{item.description.split("\n").slice(1).join("\n")}</div></td>
-            {hasTesting && <td>{item.testingDescription || "—"}</td>}
-            <td className="center">{item.hsnCode}</td><td className="center">{Number(item.quantity).toLocaleString("en-IN")}</td><td className="right">{money(item.rate)}</td><td className="center">{item.unit}</td><td className="right bold">{money(item.amount)}</td>
-          </tr>)}
+          {invoice.items.map((item, index) => {
+            const [heading, ...description] = item.description.trim().split(/\r?\n/);
+            return <tr key={item.id}>
+              <td className="center">{index + 1}</td>
+              <td>
+                <strong>{heading}</strong>
+                {description.length > 0 && <div className="re-item-details">{description.join("\n").trim()}</div>}
+              </td>
+              {hasTesting && <td>{item.testingDescription || "—"}</td>}
+              <td className="center">{item.hsnCode}</td>
+              <td className="center">{item.quantity.toLocaleString("en-IN")}</td>
+              <td className="right">{money(item.rate)}</td>
+              <td className="center">{item.unit}</td>
+              <td className="right bold">{money(item.amount)}</td>
+            </tr>;
+          })}
         </tbody>
       </table>
       <div className="re-invoice-settlement">
