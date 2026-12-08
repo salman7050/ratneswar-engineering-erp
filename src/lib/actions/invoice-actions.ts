@@ -130,8 +130,31 @@ export async function updateInvoice(id: string, input: z.infer<typeof invoiceSch
 export async function deleteInvoice(id: string) {
   const { user, error } = await authorize("invoices", "delete");
   if (!user) return error;
-  await prisma.invoice.delete({ where: { id } });
-  await prisma.auditLog.create({ data: { action: "INVOICE_DELETED", entityType: "Invoice", entityId: id, userId: user.id } });
+  const deleted = await prisma.$transaction(async tx => {
+    const { count } = await tx.invoice.deleteMany({
+      where: { id, status: "DRAFT", payments: { none: {} } },
+    });
+    if (!count) return false;
+    await tx.auditLog.create({ data: { action: "INVOICE_DELETED", entityType: "Invoice", entityId: id, userId: user.id } });
+    return true;
+  }, { isolationLevel: "Serializable" });
+  if (!deleted) return fail("Only an unpaid draft can be deleted.");
+  revalidatePath("/invoices");
+  revalidatePath("/billing");
+  return ok(undefined);
+}
+
+export async function finalizeInvoice(id: string) {
+  const { user, error } = await authorize("invoices", "edit");
+  if (!user) return error;
+  const finalized = await prisma.$transaction(async tx => {
+    const { count } = await tx.invoice.updateMany({ where: { id, status: "DRAFT" }, data: { status: "GENERATED" } });
+    if (!count) return false;
+    await tx.auditLog.create({ data: { action: "INVOICE_FINALIZED", entityType: "Invoice", entityId: id, userId: user.id } });
+    return true;
+  });
+  if (!finalized) return fail("This invoice is no longer a draft.");
+  revalidatePath(`/invoices/${id}`);
   revalidatePath("/invoices");
   revalidatePath("/billing");
   return ok(undefined);

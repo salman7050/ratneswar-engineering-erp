@@ -1,3 +1,4 @@
+import { InvoiceDraftActions } from "@/components/finance/invoice-draft-actions";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { can } from "@/lib/rbac";
@@ -38,12 +39,6 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
 
   if (!invoice) notFound();
 
-  const totals = {
-    taxableValue: invoice.taxableValue, taxAmount: invoice.taxAmount, grandTotal: invoice.grandTotal,
-    gstType: invoice.gstType, sgst: invoice.gstType === "SGST_CGST" ? invoice.taxAmount / 2 : 0,
-    cgst: invoice.gstType === "SGST_CGST" ? invoice.taxAmount / 2 : 0, igst: invoice.gstType === "IGST" ? invoice.taxAmount : 0,
-  };
-
   const issuerName = invoice.subcontractor?.legalName || invoice.subcontractor?.name || company.legalName;
   const shareMessage = `Hi ${invoice.buyerName}, please find Invoice ${invoice.invoiceNo} for ${formatINR(invoice.grandTotal)} from ${issuerName}.`;
 
@@ -55,6 +50,9 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           <Badge variant={STATUS_VARIANT[invoice.status]}>{invoice.status}</Badge>
         </div>
         <div className="flex flex-wrap gap-2">
+          {invoice.status === "DRAFT" && <InvoiceDraftActions id={invoice.id} number={invoice.invoiceNo}
+            canFinalize={can(user.role, "invoices", "edit")}
+            canDelete={!invoice.payments.length && can(user.role, "invoices", "delete")} />}
           <InvoiceFormDialog invoice={invoice} suggestedNo={suggestedNo} sites={sites} bankAccounts={bankAccounts} clients={masters.clients} subcontractors={masters.subcontractors} signatures={signatures} />
           {can(user.role, "billing", "create") && !invoice.billingContractId && <Button asChild variant="outline"><Link href={"/billing?fromInvoice=" + encodeURIComponent(invoice.id)}>Save as billing template</Link></Button>}
           <PrintButton filename={`Invoice_${invoice.invoiceNo.replace(/[^A-Za-z0-9_-]+/g, "_")}_${invoice.buyerName.replace(/[^A-Za-z0-9_-]+/g, "_")}.pdf`} />
