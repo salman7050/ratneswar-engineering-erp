@@ -87,7 +87,7 @@ export function OfficialInvoicePrint({ invoice, company }: { invoice: InvoiceDet
           </div>
         </div>
         <div className="invoice-meta-grid">
-          <MetaCell label="Invoice No." value={invoice.invoiceNo} /><MetaCell label="Dated" value={formatDate(invoice.date)} />
+          <MetaCell label="Invoice No." value={invoice.invoiceNo} /><MetaCell label="Invoice Date" value={formatDate(invoice.date)} />
           <MetaCell label="Reference No. & Date" value={`${invoice.referenceNo || "—"}${invoice.referenceDate ? ` · ${formatDate(invoice.referenceDate)}` : ""}`} /><MetaCell label="Mode/Terms of Payment" value={invoice.paymentTerms} />
           <MetaCell label="Buyer's Order No." value={invoice.poRefNo} /><MetaCell label="Order Dated" value={invoice.buyerOrderDate ? formatDate(invoice.buyerOrderDate) : "—"} />
           <MetaCell label="Tender ID / Other Reference" value={invoice.tenderNo} /><MetaCell label="Destination" value={invoice.destination || invoice.site?.name} />
@@ -97,13 +97,13 @@ export function OfficialInvoicePrint({ invoice, company }: { invoice: InvoiceDet
       </div>
 
       <table className="invoice-items-table">
-        <thead><tr><th className="w-sl">Sl<br />No.</th><th>Particulars</th>{hasTesting && <th className="w-testing">KVI / KV Testing Description</th>}<th className="w-hsn">HSN/SAC</th><th className="w-qty">Quantity</th><th className="w-rate">Rate</th><th>per</th><th className="w-amount">Amount</th></tr></thead>
+        <thead><tr><th className="w-sl">Sl<br />No.</th><th>Particulars</th>{hasTesting && <th className="w-testing">KVI / KV Testing Description</th>}<th className="w-hsn">HSN/SAC</th><th className="w-qty">Quantity</th><th className="w-rate">Rate</th><th>Unit</th><th className="w-amount">Amount</th></tr></thead>
         <tbody>
           {invoice.items.map((item, index) => <tr key={item.id}>
             <td className="center">{index + 1}</td>
             <td><strong>{item.description.split("\n")[0]}</strong><div className="re-item-details">{item.description.split("\n").slice(1).join("\n")}</div></td>
             {hasTesting && <td>{item.testingDescription || "—"}</td>}
-            <td className="center">{item.hsnCode}</td><td className="center">{Number(item.quantity).toLocaleString("en-IN")} {item.unit}</td><td className="right">{money(item.rate)}</td><td className="center">{item.unit}</td><td className="right bold">{money(item.amount)}</td>
+            <td className="center">{item.hsnCode}</td><td className="center">{Number(item.quantity).toLocaleString("en-IN")}</td><td className="right">{money(item.rate)}</td><td className="center">{item.unit}</td><td className="right bold">{money(item.amount)}</td>
           </tr>)}
         </tbody>
       </table>
