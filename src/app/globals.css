@@ -573,8 +573,8 @@
 /* The same invoice flows into A4 sheets in both copies. Let the print engine
    measure wrapped rows and keep the closing figures together when they fit. */
 .re-invoice-wrap { display: grid; justify-items: center; gap: 18px; min-width: 210mm; color: #111; font: 9pt/1.25 Arial, sans-serif; }
-.re-invoice-copy { width: 210mm; min-height: 297mm; box-sizing: border-box; padding: 10mm; background: white; overflow-wrap: anywhere; box-shadow: 0 4px 22px #172b4220; }
-.re-invoice-copy > header { position: relative; text-align: center; padding-bottom: 2mm; font-size: 13pt; }
+.re-invoice-copy { width: 210mm; min-height: 297mm; box-sizing: border-box; padding: 29mm 9mm 14mm; background: white; overflow-wrap: anywhere; box-shadow: 0 4px 22px #172b4220; }
+.re-invoice-copy > header { position: relative; text-align: center; padding-bottom: 3mm; font-size: 14pt; }
 .re-invoice-copy > header i { position: absolute; right: 0; bottom: 3mm; font-size: 8pt; }
 .re-invoice-copy .invoice-meta-cell { min-height: 8mm; }
 .re-invoice-copy .invoice-seller,.re-invoice-copy .invoice-buyer { min-height: 22mm; }
@@ -585,17 +585,27 @@
 .re-invoice-copy .invoice-items-table,.re-invoice-copy .invoice-tax-summary { font-size: 8pt; }
 .re-invoice-copy .invoice-items-table td,.re-invoice-copy .invoice-items-table th,.re-invoice-copy .invoice-tax-summary :is(th,td) { padding: 1.4mm 1mm; }
 .re-invoice-totals { border: 1px solid; border-top: 0; padding: 1.5mm; text-align: right; }
-.re-invoice-totals b { display: inline-block; min-width: 28mm; }
+.re-invoice-totals > div { display: flex; justify-content: flex-end; align-items: baseline; gap: 5mm; padding: .4mm 1mm; }
+.re-invoice-totals > div:last-child { margin-top: 1mm; padding-top: 1.3mm; border-top: 1px solid #888; font-size: 10pt; }
+.re-invoice-totals b { min-width: 27mm; font-variant-numeric: tabular-nums; }
+.re-invoice-copy .invoice-tax-summary td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.re-invoice-copy .invoice-meta-value { font-weight: 600; }
+.re-invoice-copy .invoice-words b { margin-top: .8mm; }
+.re-invoice-copy .invoice-party-meta-grid,.re-invoice-copy .invoice-bottom-grid { text-align: left; }
+
 .re-invoice-copy .invoice-bottom-grid > div { min-height: 22mm; font-size: 8pt; }
 .re-invoice-copy .invoice-page-footer { position: static; margin-top: 3mm; }
 .re-invoice-copy :is(.invoice-items-table,.invoice-tax-summary) thead { display: table-header-group; }
 @media print {
-  @page invoice { size: A4 portrait; margin: 9mm; }
-  body:has(.re-invoice-wrap),html:has(.re-invoice-wrap) { width: auto!important; min-height: 0!important; }
+  /* A zero printer margin prevents Chromium from adding its own title, URL,
+     date and counters. Clone the sheet padding on each continuation instead. */
+  @page invoice { size: A4 portrait; margin: 0; }
+  body:has(.re-invoice-wrap),html:has(.re-invoice-wrap) { page: invoice; width: auto!important; height: auto!important; min-height: 0!important; }
+  body:has(.re-invoice-wrap) > :not(:has(#print-doc)):not(#print-doc) { display: none!important; }
   body :has(#print-doc:is(.re-invoice-wrap,.rq2-wrap)) { display: block!important; position: static!important; overflow: visible!important; width: auto!important; height: auto!important; min-height: 0!important; max-height: none!important; max-width: none!important; margin: 0!important; padding: 0!important; transform: none!important; }
   body :has(#print-doc:is(.re-invoice-wrap,.rq2-wrap)) > :not(:has(#print-doc)):not(#print-doc) { display: none!important; }
   #print-doc.re-invoice-wrap { display: block; min-width: 0; page: invoice; }
-  .re-invoice-copy { width: auto; min-height: 0; padding: 0; box-shadow: none; break-after: page; }
+  .re-invoice-copy { width: auto; min-height: 0; box-shadow: none; break-after: page; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   .re-invoice-copy:last-child { break-after: auto; }
   .re-invoice-settlement,.re-invoice-copy tr { break-inside: avoid; }
 }
