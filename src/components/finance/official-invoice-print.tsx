@@ -85,7 +85,9 @@ export function OfficialInvoicePrint({ invoice, company, proforma = false }: { i
     return { ...group, central: centralPaise / 100, state: (taxPaise - centralPaise) / 100 };
   });
   const cgst = summary.reduce((total, group) => total + group.central, 0);
-  const sgst = invoice.taxAmount - cgst;
+  const gstRows = splitGst
+    ? [{ label: "CGST", amount: cgst }, { label: "SGST", amount: invoice.taxAmount - cgst }]
+    : [{ label: "IGST", amount: invoice.taxAmount }];
   return <div id="print-doc" className="re-invoice-wrap">
     {(proforma ? ["FOR REVIEW"] : ["ORIGINAL FOR RECIPIENT", "OFFICE COPY"]).map(copy => <section className="re-invoice-copy" key={copy}>
       <header><strong>{proforma ? "Pro Forma Invoice" : "Tax Invoice"}</strong><i>({copy})</i></header>
@@ -119,7 +121,7 @@ export function OfficialInvoicePrint({ invoice, company, proforma = false }: { i
             return <tr key={item.id}>
               <td className="center">{index + 1}</td>
               <td>
-                <strong>{heading}</strong>
+                <span className="re-item-heading">{heading}</span>
                 {description.length > 0 && <div className="re-item-details">{description.join("\n").trim()}</div>}
               </td>
               {hasTesting && <td>{item.testingDescription || "—"}</td>}
@@ -127,17 +129,26 @@ export function OfficialInvoicePrint({ invoice, company, proforma = false }: { i
               <td className="center">{item.quantity.toLocaleString("en-IN")}</td>
               <td className="right">{money(item.rate)}</td>
               <td className="center">{item.unit}</td>
-              <td className="right bold">{money(item.amount)}</td>
+              <td className="right">{money(item.amount)}</td>
             </tr>;
           })}
         </tbody>
+        <tbody className="re-invoice-tax-lines">
+          <tr>
+            <th scope="row" colSpan={hasTesting ? 7 : 6}>Taxable value</th>
+            <td>{money(invoice.taxableValue)}</td>
+          </tr>
+          {gstRows.map(({ label, amount }) => <tr key={label}>
+            <th scope="row" colSpan={hasTesting ? 7 : 6}>{label}</th>
+            <td>{money(amount)}</td>
+          </tr>)}
+          <tr className="re-invoice-total">
+            <th scope="row" colSpan={hasTesting ? 7 : 6}>Total</th>
+            <td>₹ {money(invoice.grandTotal)}</td>
+          </tr>
+        </tbody>
       </table>
       <div className="re-invoice-settlement">
-      <div className="re-invoice-totals">
-        <div>Taxable value <b>{money(invoice.taxableValue)}</b></div>
-        {invoice.gstType === "SGST_CGST" ? <><div>CGST <b>{money(cgst)}</b></div><div>SGST <b>{money(sgst)}</b></div></> : <div>IGST <b>{money(invoice.taxAmount)}</b></div>}
-        <div><strong>Total</strong> <b>₹ {money(invoice.grandTotal)}</b></div>
-      </div>
       <div className="invoice-words"><span>Amount Chargeable (in words)</span><b>INR {amountInWords(invoice.grandTotal)}</b></div>
       <table className="invoice-tax-summary"><thead><tr><th>HSN/SAC</th><th>Taxable Value</th>{invoice.gstType === "SGST_CGST" ? <><th>CGST Rate</th><th>CGST Amount</th><th>SGST Rate</th><th>SGST Amount</th></> : <><th>IGST Rate</th><th>IGST Amount</th></>}<th>Total Tax Amount</th></tr></thead><tbody>{summary.map(group => <tr key={group.hsn + ":" + group.rate}>
         <td>{group.hsn}</td><td>{money(group.base)}</td>{invoice.gstType === "SGST_CGST" ? <>
