@@ -16,7 +16,7 @@ export function ok<T>(data: T): ActionResult<T> {
   return { ok: true, data: JSON.parse(JSON.stringify(data)) as T };
 }
 
-export function fail(error: string): ActionResult<never> {
+export function fail(error: string): { ok: false; error: string } {
   return { ok: false, error };
 }
 
@@ -30,7 +30,7 @@ export async function authorize(module: Module, permission: Permission) {
   return { user, error: null } as const;
 }
 
-export function zodError(e: z.ZodError): ActionResult<never> {
+export function zodError(e: z.ZodError): { ok: false; error: string } {
   const first = e.issues[0];
   return fail(first ? `${first.path.join(".")}: ${first.message}` : "Invalid input.");
 }

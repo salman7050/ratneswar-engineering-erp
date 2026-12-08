@@ -1,9 +1,12 @@
 import { amountInWords } from "@/lib/finance/gst";
-import { formatDate } from "@/lib/utils";
 import type { InvoiceDetail } from "@/lib/queries/invoices";
 import type { CompanyInfo } from "@/components/finance/document-print-view";
 
 const money = (value: number) => value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function formatDate(date: Date) {
+  return date.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" });
+}
 
 function MetaCell({ label, value }: { label: string; value?: string | null }) {
   return <div className="invoice-meta-cell"><div className="invoice-meta-label">{label}</div><div className="invoice-meta-value">{value || "—"}</div></div>;
@@ -24,7 +27,19 @@ type InvoiceIssuer = {
   isRatneswar: boolean;
 };
 
-export function OfficialInvoicePrint({ invoice, company }: { invoice: InvoiceDetail; company: CompanyInfo }) {
+type PrintableInvoice = Pick<InvoiceDetail,
+  "invoiceNo" | "date" | "periodFrom" | "periodTo" | "billingMonth" | "buyerName" | "buyerAddress" |
+  "buyerGstin" | "buyerPan" | "placeOfSupply" | "referenceNo" | "referenceDate" | "poRefNo" | "buyerOrderDate" |
+  "tenderNo" | "destination" | "dispatchThrough" | "paymentTerms" | "termsOfDelivery" | "taxableValue" |
+  "taxAmount" | "grandTotal" | "gstType" | "subcontractor" | "bankAccount" | "includeSignature" |
+  "signaturePreviewUrl" | "remarks"
+> & {
+  site: { name: string } | null;
+  items: Pick<InvoiceDetail["items"][number], "id" | "description" | "testingDescription" | "hsnCode" |
+    "quantity" | "unit" | "rate" | "amount" | "taxAmount" | "gstPercent">[];
+};
+
+export function OfficialInvoicePrint({ invoice, company, proforma = false }: { invoice: PrintableInvoice; company: CompanyInfo; proforma?: boolean }) {
   const thirdParty = invoice.subcontractor;
   const issuer: InvoiceIssuer = thirdParty ? {
     legalName: thirdParty.legalName || thirdParty.name,
@@ -72,8 +87,8 @@ export function OfficialInvoicePrint({ invoice, company }: { invoice: InvoiceDet
   const cgst = summary.reduce((total, group) => total + group.central, 0);
   const sgst = invoice.taxAmount - cgst;
   return <div id="print-doc" className="re-invoice-wrap">
-    {["ORIGINAL FOR RECIPIENT", "OFFICE COPY"].map(copy => <section className="re-invoice-copy" key={copy}>
-      <header><strong>Tax Invoice</strong><i>({copy})</i></header>
+    {(proforma ? ["FOR REVIEW"] : ["ORIGINAL FOR RECIPIENT", "OFFICE COPY"]).map(copy => <section className="re-invoice-copy" key={copy}>
+      <header><strong>{proforma ? "Pro Forma Invoice" : "Tax Invoice"}</strong><i>({copy})</i></header>
       <div className="invoice-party-meta-grid">
         <div className="invoice-parties">
           <div className="invoice-seller">
@@ -87,7 +102,7 @@ export function OfficialInvoicePrint({ invoice, company }: { invoice: InvoiceDet
           </div>
         </div>
         <div className="invoice-meta-grid">
-          <MetaCell label="Invoice No." value={invoice.invoiceNo} /><MetaCell label="Invoice Date" value={formatDate(invoice.date)} />
+          <MetaCell label={proforma ? "Billing Month" : "Invoice No."} value={proforma ? invoice.billingMonth : invoice.invoiceNo} /><MetaCell label={proforma ? "Prepared On" : "Invoice Date"} value={formatDate(invoice.date)} />
           <MetaCell label="Reference No. & Date" value={`${invoice.referenceNo || "—"}${invoice.referenceDate ? ` · ${formatDate(invoice.referenceDate)}` : ""}`} /><MetaCell label="Mode/Terms of Payment" value={invoice.paymentTerms} />
           <MetaCell label="Buyer's Order No." value={invoice.poRefNo} /><MetaCell label="Order Dated" value={invoice.buyerOrderDate ? formatDate(invoice.buyerOrderDate) : "—"} />
           <MetaCell label="Tender ID / Other Reference" value={invoice.tenderNo} /><MetaCell label="Destination" value={invoice.destination || invoice.site?.name} />
@@ -128,7 +143,7 @@ export function OfficialInvoicePrint({ invoice, company }: { invoice: InvoiceDet
       </div>
       </div>
       {invoice.remarks && <div className="invoice-remarks"><b>Remarks:</b> {invoice.remarks}</div>}
-      <div className="invoice-page-footer"><b>SUBJECT TO {(company.jurisdiction || "Gujarat").toUpperCase()} JURISDICTION</b><br />This is a Computer Generated Invoice</div>
+      <div className="invoice-page-footer"><b>SUBJECT TO {(company.jurisdiction || "Gujarat").toUpperCase()} JURISDICTION</b><br />{proforma ? "Pro forma only. Not a tax invoice." : "This is a Computer Generated Invoice"}</div>
     </section>)}
   </div>;
 }

@@ -609,3 +609,8 @@
   .re-invoice-copy:last-child { break-after: auto; }
   .re-invoice-settlement,.re-invoice-copy tr { break-inside: avoid; }
 }
+
+.re-invoice-copy .invoice-items-table tbody td { padding-block: 2.4mm; }
+.re-invoice-copy .invoice-items-table tbody td:nth-child(2) { font-size: 9.5pt; line-height: 1.4; }
+.re-invoice-copy .invoice-items-table tbody td:not(:nth-child(2)) { vertical-align: middle; }
+.re-invoice-copy .invoice-items-table tbody td:last-child { font-variant-numeric: tabular-nums; }

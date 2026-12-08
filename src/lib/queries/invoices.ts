@@ -77,3 +77,20 @@ export async function getInvoiceMasterOptions() {
   ]);
   return { clients, subcontractors };
 }
+
+export async function getBillingTemplateSource(id: string) {
+  const invoice = await prisma.invoice.findUnique({ where: { id }, select: {
+    billingContractId: true, buyerName: true, siteId: true, clientId: true, subcontractorId: true,
+    referenceNo: true, referenceDate: true, paymentTerms: true, destination: true, tenderNo: true,
+    poRefNo: true, buyerOrderDate: true, gstType: true, remarks: true,
+    items: { orderBy: { sortOrder: "asc" }, select: { workCategory: true, description: true,
+      testingDescription: true, hsnCode: true, unit: true, quantity: true, rate: true, gstPercent: true } },
+  } });
+  if (!invoice) return undefined;
+  const dateValue = (date: Date | null) => date?.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const referenceNo = invoice.referenceNo?.replace(/(?:^| \/ )RA[ -]*\d+$/i, "").trim() || null;
+  return { ...invoice, referenceNo, referenceDate: dateValue(invoice.referenceDate), buyerOrderDate: dateValue(invoice.buyerOrderDate),
+    items: invoice.items.map(item => ({ ...item, quantity: Number(item.quantity), rate: Number(item.rate), gstPercent: Number(item.gstPercent) })) };
+}
+
+export type BillingTemplateSource = NonNullable<Awaited<ReturnType<typeof getBillingTemplateSource>>>;

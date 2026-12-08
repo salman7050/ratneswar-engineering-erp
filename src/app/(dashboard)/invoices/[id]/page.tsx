@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { can } from "@/lib/rbac";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
 import { getInvoiceDetail, suggestNextInvoiceNumber, getInvoiceMasterOptions } from "@/lib/queries/invoices";
@@ -27,7 +30,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function InvoiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  await requirePermission("invoices", "view");
+  const user = await requirePermission("invoices", "view");
   const [invoice, sites, bankAccounts, company, history, suggestedNo, masters, signatures] = await Promise.all([
     getInvoiceDetail(id), getSites(), getBankAccounts(), getCompanySettings(),
     getEntityHistory("Invoice", id), suggestNextInvoiceNumber(), getInvoiceMasterOptions(), getSignatureAssets(),
@@ -53,6 +56,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
         </div>
         <div className="flex flex-wrap gap-2">
           <InvoiceFormDialog invoice={invoice} suggestedNo={suggestedNo} sites={sites} bankAccounts={bankAccounts} clients={masters.clients} subcontractors={masters.subcontractors} signatures={signatures} />
+          {can(user.role, "billing", "create") && !invoice.billingContractId && <Button asChild variant="outline"><Link href={"/billing?fromInvoice=" + encodeURIComponent(invoice.id)}>Save as billing template</Link></Button>}
           <PrintButton filename={`Invoice_${invoice.invoiceNo.replace(/[^A-Za-z0-9_-]+/g, "_")}_${invoice.buyerName.replace(/[^A-Za-z0-9_-]+/g, "_")}.pdf`} />
           <EmailShareButton to={null} subject={`Invoice ${invoice.invoiceNo} — ${issuerName}`} body={shareMessage} />
           <WhatsAppShareButton phone={null} message={shareMessage} />

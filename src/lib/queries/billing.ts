@@ -23,7 +23,7 @@ export async function getBillingCenterData() {
         client: true,
         subcontractor: true,
         lineTemplates: { where: { active: true }, orderBy: { sortOrder: "asc" } },
-        invoices: { orderBy: { date: "desc" }, take: 6, select: { id: true, invoiceNo: true, billingMonth: true, date: true, grandTotal: true, status: true } },
+        invoices: { orderBy: { date: "desc" }, take: 6, select: { id: true, invoiceNo: true, referenceNo: true, billingMonth: true, date: true, grandTotal: true, status: true } },
       },
     }),
     prisma.invoice.findMany({
