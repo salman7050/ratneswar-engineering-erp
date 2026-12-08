@@ -609,7 +609,7 @@
   .re-invoice-settlement,.re-invoice-copy tr { break-inside: avoid; }
 }
 
-.re-invoice-copy .invoice-items-table .w-sl { width: 6mm; }
+.re-invoice-copy .invoice-items-table .w-sl { width: 7.5mm; }
 .re-invoice-copy .invoice-items-table .w-hsn,
 .re-invoice-copy .invoice-items-table .w-qty,
 .re-invoice-copy .invoice-items-table .w-rate { width: 18.5mm; }
