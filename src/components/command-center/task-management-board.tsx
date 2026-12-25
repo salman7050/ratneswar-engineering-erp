@@ -9,15 +9,13 @@ const COLUMNS = ["PENDING", "IN_PROGRESS", "WAITING"] as const;
 
 export function TaskManagementBoard({
   tasks,
-  sites,
-  team,
 }: {
   tasks: TaskRowData[];
   sites: { id: string; name: string }[];
   team: { id: string; name: string }[];
 }) {
   return (
-    <MissionPanel title="Task Management" action={<TaskFormDialog sites={sites} team={team} />}>
+    <MissionPanel title="Task Management" action={<TaskFormDialog />}>
       {tasks.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-8 text-center">
           <ClipboardList className="h-8 w-8 text-muted-foreground/50" />

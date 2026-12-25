@@ -11,13 +11,6 @@ import { toast } from "@/lib/toast";
 import type { TaskRowData } from "@/components/command-center/types";
 import { cn } from "@/lib/utils";
 
-const PRIORITY_STYLE: Record<string, string> = {
-  LOW: "border-emerald-100 bg-emerald-50 text-emerald-700",
-  MEDIUM: "border-blue-100 bg-blue-50 text-blue-700",
-  HIGH: "border-rose-100 bg-rose-50 text-rose-700",
-  URGENT: "border-red-200 bg-red-50 text-red-700",
-};
-
 function formatDate(value: Date | string | null) {
   if (!value) return "No date";
   return new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
@@ -45,16 +38,11 @@ function WorkRow({ task, pending = false }: { task: TaskRowData; pending?: boole
         className={cn("flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded border transition", done ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 bg-white hover:border-blue-500")}
       >{done && <Check className="h-3 w-3" />}</button>
       <div className="min-w-0 flex-1">
-        <p className={cn("truncate text-[13px] font-medium text-slate-800", done && "text-slate-400 line-through")}>{task.title}</p>
+        <p className={cn("break-words text-[13px] font-medium text-slate-800", done && "text-slate-400 line-through")}>{task.title}</p>
         {task.site?.name && <p className="mt-0.5 truncate text-[11px] text-slate-400">{task.site.name}</p>}
       </div>
-      {pending ? (
+      {pending && (
         <span className="shrink-0 rounded-md bg-slate-100 px-2 py-1 text-[10px] font-medium text-slate-500">From {formatDate(task.dueDate)}</span>
-      ) : (
-        <div className="flex shrink-0 items-center gap-2">
-          {task.dueTime && <span className="text-[11px] tabular-nums text-slate-500">{task.dueTime}</span>}
-          <span className={cn("rounded-md border px-2 py-0.5 text-[10px] font-semibold", PRIORITY_STYLE[task.priority] ?? PRIORITY_STYLE.MEDIUM)}>{task.priority.charAt(0) + task.priority.slice(1).toLowerCase()}</span>
-        </div>
       )}
     </div>
   );
@@ -63,9 +51,6 @@ function WorkRow({ task, pending = false }: { task: TaskRowData; pending?: boole
 export function DailyWorkPanels({
   todayTasks,
   pendingWorks,
-  sites,
-  team,
-  todayDate,
 }: {
   todayTasks: TaskRowData[];
   pendingWorks: TaskRowData[];
@@ -84,7 +69,7 @@ export function DailyWorkPanels({
             <div className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-blue-600" /><h2 className="font-semibold text-slate-900">Today&apos;s Work</h2></div>
             <div className="flex items-center gap-2">
               <Badge variant="success">{done} of {todayTasks.length} completed</Badge>
-              <TaskFormDialog sites={sites} team={team} defaultDueDate={todayDate} trigger={<Button size="sm" variant="outline"><Plus className="h-3.5 w-3.5" /> Add Work</Button>} />
+              <TaskFormDialog trigger={<Button size="sm" variant="outline"><Plus className="h-3.5 w-3.5" /> Add Work</Button>} />
             </div>
           </header>
           <div className="min-h-[250px]">

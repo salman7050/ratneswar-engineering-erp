@@ -1,69 +1,25 @@
 "use client";
 
 import * as React from "react";
-import { Check, CheckCircle2, ListChecks, Plus, Search, UserPlus, X } from "lucide-react";
+import { Check, CheckCircle2, ListChecks, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TaskFormDialog } from "@/components/command-center/task-form-dialog";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { createTask, updateTaskStatus } from "@/lib/actions/command-center-actions";
-import { encodeTodoAssignee } from "@/lib/todo-meta";
+import { updateTaskStatus } from "@/lib/actions/command-center-actions";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 
 type TodoTask = {
   id: string;
   title: string;
-  description: string | null;
-  customAssigneeName: string | null;
-  priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
-  category: string;
   status: "PENDING" | "IN_PROGRESS" | "WAITING" | "COMPLETED" | "CANCELLED";
-  progress: number;
-  dueDate: string | null;
-  dueTime: string | null;
-  notes: string | null;
-  completedAt: string | null;
-  createdAt: string;
-  site: { id: string; name: string } | null;
-  assignedTo: { id: string; name: string };
-  createdBy: { id: string; name: string };
-  commentCount: number;
 };
 
 type TodoPayload = {
-  currentUserId: string;
-  sites: { id: string; name: string }[];
-  team: { id: string; name: string; role: string }[];
   tasks: TodoTask[];
 };
 
 type View = "all" | "completed";
-
-function indiaDateKey(date = new Date()) {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
-  }).format(date);
-}
-
-function dateKey(value: string | null) {
-  if (!value) return null;
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
-  }).format(new Date(value));
-}
-
-function readableDate(value: string) {
-  return new Date(`${value}T00:00:00+05:30`).toLocaleDateString("en-IN", {
-    weekday: "short", day: "2-digit", month: "short", year: "numeric",
-  });
-}
-
-function assigneeName(task: TodoTask) {
-  return task.customAssigneeName || task.assignedTo.name;
-}
 
 function isOpen(task: TodoTask) {
   return !["COMPLETED", "CANCELLED"].includes(task.status);
@@ -74,26 +30,7 @@ export function TodoDrawer({ collapsed = false, mobile = false }: { collapsed?: 
   const [payload, setPayload] = React.useState<TodoPayload | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [view, setView] = React.useState<View>("all");
-  const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState("");
-  const [addOpen, setAddOpen] = React.useState(false);
-  const [teamOpen, setTeamOpen] = React.useState(false);
-  const [customAssignees, setCustomAssignees] = React.useState<string[]>([]);
-  const today = indiaDateKey();
-
-  React.useEffect(() => {
-    try {
-      const saved = JSON.parse(window.localStorage.getItem("ratneswar-todo-assignees") || "[]");
-      if (Array.isArray(saved)) setCustomAssignees(saved.filter((value) => typeof value === "string"));
-    } catch {}
-  }, []);
-
-  const saveCustomAssignees = React.useCallback((names: string[]) => {
-    const unique = Array.from(new Set(names.map((name) => name.trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
-    setCustomAssignees(unique);
-    window.localStorage.setItem("ratneswar-todo-assignees", JSON.stringify(unique));
-  }, []);
-
   const load = React.useCallback(async () => {
     setLoading(true);
     try {
@@ -101,33 +38,19 @@ export function TodoDrawer({ collapsed = false, mobile = false }: { collapsed?: 
       if (!response.ok) throw new Error("Could not load tasks");
       const data = await response.json() as TodoPayload;
       setPayload(data);
-      setSelectedId((current) => current && data.tasks.some((task) => task.id === current) ? current : data.tasks[0]?.id ?? null);
-      const discovered = data.tasks.map((task) => task.customAssigneeName).filter(Boolean) as string[];
-      if (discovered.length) saveCustomAssignees([...customAssignees, ...discovered]);
     } catch (error) {
       toast.error("To Do", error instanceof Error ? error.message : "Could not load tasks.");
     } finally {
       setLoading(false);
     }
-  }, [customAssignees, saveCustomAssignees]);
+  }, []);
 
-  React.useEffect(() => { if (open) void load(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => { if (open) void load(); }, [open, load]);
 
-  const tasks = payload?.tasks ?? [];
-  const selected = tasks.find((task) => task.id === selectedId) ?? null;
-
-  const filtered = React.useMemo(() => {
-    const text = query.trim().toLowerCase();
-    return tasks.filter((task) => {
-      if (view === "completed" ? task.status !== "COMPLETED" : !isOpen(task)) return false;
-      return [task.title, task.description, task.site?.name, assigneeName(task)]
-        .filter(Boolean).join(" ").toLowerCase().includes(text);
-    }).sort((a, b) => {
-      const ad = dateKey(a.dueDate) ?? "9999-99-99";
-      const bd = dateKey(b.dueDate) ?? "9999-99-99";
-      return ad.localeCompare(bd) || (a.dueTime ?? "99:99").localeCompare(b.dueTime ?? "99:99");
-    });
-  }, [tasks, view, query]);
+  const filtered = (payload?.tasks ?? []).filter(task =>
+    (view === "completed" ? task.status === "COMPLETED" : isOpen(task)) &&
+    task.title.toLowerCase().includes(query.trim().toLowerCase())
+  );
 
   async function toggleComplete(task: TodoTask) {
     const result = await updateTaskStatus({ id: task.id, status: task.status === "COMPLETED" ? "PENDING" : "COMPLETED" });
@@ -153,22 +76,21 @@ export function TodoDrawer({ collapsed = false, mobile = false }: { collapsed?: 
           </button>
         </SheetTrigger>
 
-        <SheetContent side="left" className="w-[96vw] max-w-[840px] overflow-hidden border-blue-100 bg-slate-50 p-0 sm:max-w-[840px]">
-          <div className="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <SheetContent side="left" className="w-[96vw] max-w-[520px] overflow-hidden border-blue-100 bg-slate-50 p-0 sm:max-w-[520px]">
+          <div className="grid h-full min-h-0 grid-cols-1">
             <section className="flex min-h-0 min-w-0 flex-col bg-slate-50">
               <header className="border-b border-slate-200 bg-white px-4 py-4 md:px-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3 pr-8">
                   <h2 className="text-xl font-bold">To Do</h2>
-                  <Button size="sm" onClick={() => setAddOpen(true)} disabled={!payload}><Plus className="h-4 w-4" /> Add work</Button>
+                  <TaskFormDialog onCreated={() => { setView("all"); setQuery(""); void load(); }} />
                 </div>
                 <div className="mt-3 flex gap-2">
                   <Button size="sm" variant={view === "all" ? "default" : "outline"} onClick={() => setView("all")}>Open</Button>
                   <Button size="sm" variant={view === "completed" ? "default" : "outline"} onClick={() => setView("completed")}>Completed</Button>
-                  <Button size="sm" variant="ghost" onClick={() => setTeamOpen(true)}>Assignees</Button>
                 </div>
                 <div className="mt-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3">
                   <Search className="h-4 w-4 text-slate-400" />
-                  <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search task, site, assignee..." className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none" />
+                  <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search work" className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none" />
                   {query && <button onClick={() => setQuery("")}><X className="h-4 w-4 text-slate-400" /></button>}
                 </div>
               </header>
@@ -176,15 +98,15 @@ export function TodoDrawer({ collapsed = false, mobile = false }: { collapsed?: 
               <div className="min-h-0 flex-1 overflow-y-auto p-3 md:p-4">
                 {loading && !payload ? <TodoSkeleton /> : filtered.length ? (
                   <div className="space-y-1.5">
-                    {filtered.map((task) => (
-                      <TodoRow
-                        key={task.id}
-                        task={task}
-                        selected={task.id === selectedId}
-                        today={today}
-                        onSelect={() => setSelectedId(task.id)}
-                        onComplete={() => void toggleComplete(task)}
-                      />
+                    {filtered.map(task => (
+                      <button type="button" key={task.id} onClick={() => void toggleComplete(task)}
+                        aria-pressed={task.status === "COMPLETED"}
+                        className="flex w-full items-start gap-3 rounded-lg border bg-white p-3 text-left text-sm hover:border-blue-300">
+                        <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-full border", task.status === "COMPLETED" && "bg-emerald-600 text-white")}>
+                          {task.status === "COMPLETED" && <Check className="h-3 w-3" />}
+                        </span>
+                        <span className={cn("min-w-0 break-words", task.status === "COMPLETED" && "line-through")}>{task.title}</span>
+                      </button>
                     ))}
                   </div>
                 ) : (
@@ -196,132 +118,11 @@ export function TodoDrawer({ collapsed = false, mobile = false }: { collapsed?: 
               </div>
             </section>
 
-            <aside className="hidden min-h-0 overflow-y-auto border-l border-slate-200 bg-white p-5 lg:block">
-              {selected ? <TaskDetail task={selected} onComplete={() => void toggleComplete(selected)} /> : <p className="pt-12 text-center text-sm text-slate-400">Select a task to see details.</p>}
-            </aside>
           </div>
         </SheetContent>
       </Sheet>
-
-      <AddTaskDialog
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        payload={payload}
-        customAssignees={customAssignees}
-        defaultDate={today}
-        onCreated={async () => { setView("all"); await load(); }}
-      />
-      <AssigneeDialog open={teamOpen} onOpenChange={setTeamOpen} customAssignees={customAssignees} onChange={saveCustomAssignees} systemTeam={payload?.team ?? []} />
     </>
   );
-}
-
-function TodoRow({ task, selected, today, onSelect, onComplete }: {
-  task: TodoTask; selected: boolean; today: string; onSelect: () => void; onComplete: () => void;
-}) {
-  const due = dateKey(task.dueDate);
-  const overdue = isOpen(task) && Boolean(due && due < today);
-  const done = task.status === "COMPLETED";
-  return <div onClick={onSelect} className={cn("group grid cursor-pointer grid-cols-[28px_minmax(0,1fr)] items-start gap-2 rounded-xl border p-3 transition", selected ? "border-blue-200 bg-blue-50/70" : "border-transparent bg-white hover:border-slate-200")}>
-    <button onClick={(e) => { e.stopPropagation(); onComplete(); }} className={cn("mt-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2", done ? "border-emerald-500 bg-emerald-500 text-white" : "border-slate-300 bg-white")} aria-label={done ? "Restore task" : "Complete task"}>{done && <Check className="h-3 w-3" />}</button>
-    <div className="min-w-0">
-      <p className={cn("break-words text-[13px] font-semibold text-slate-800", done && "text-slate-400 line-through")}>{task.title}</p>
-      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500">
-        {due && <span className={cn("rounded-md bg-slate-100 px-2 py-0.5", overdue && "bg-rose-50 text-rose-700")}>{due === today ? "Today" : readableDate(due)}{task.dueTime ? ` · ${task.dueTime}` : ""}</span>}
-        {task.site?.name && <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-emerald-700">{task.site.name}</span>}
-        <span>{assigneeName(task)}</span>
-      </div>
-    </div>
-  </div>;
-}
-
-function TaskDetail({ task, onComplete }: { task: TodoTask; onComplete: () => void }) {
-  return <div>
-    <p className="text-lg font-bold leading-6 text-slate-950">{task.title}</p>
-    <p className="mt-1 text-xs text-slate-400">Assigned to {assigneeName(task)}</p>
-    <div className="mt-5 divide-y divide-slate-100 rounded-xl border border-slate-200 px-3">
-      <DetailRow label="Due" value={task.dueDate ? readableDate(dateKey(task.dueDate)!) + (task.dueTime ? ` · ${task.dueTime}` : "") : "No date"} />
-      <DetailRow label="Site" value={task.site?.name ?? "—"} />
-      <DetailRow label="Status" value={task.status.replaceAll("_", " ")} />
-      <DetailRow label="Created by" value={task.createdBy.name} />
-    </div>
-    {task.description && <section className="mt-5"><p className="text-xs font-bold text-slate-700">Description</p><p className="mt-2 whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">{task.description}</p></section>}
-    <Button className="mt-5 w-full" variant={task.status === "COMPLETED" ? "outline" : "default"} onClick={onComplete}>{task.status === "COMPLETED" ? "Restore Task" : "Mark Complete"}</Button>
-  </div>;
-}
-
-function DetailRow({ label, value }: { label: string; value: string }) {
-  return <div className="flex items-center justify-between gap-4 py-2.5 text-xs"><span className="text-slate-400">{label}</span><span className="text-right font-semibold text-slate-700">{value}</span></div>;
-}
-
-function AddTaskDialog({ open, onOpenChange, payload, customAssignees, defaultDate, onCreated }: {
-  open: boolean; onOpenChange: (open: boolean) => void; payload: TodoPayload | null; customAssignees: string[]; defaultDate: string; onCreated: () => Promise<void>;
-}) {
-  const [saving, setSaving] = React.useState(false);
-  const [form, setForm] = React.useState({ title: "", date: defaultDate, assignee: "self" });
-  React.useEffect(() => { if (open) setForm((f) => ({ ...f, date: defaultDate })); }, [open, defaultDate]);
-
-  async function submit() {
-    if (!form.title.trim()) return;
-    setSaving(true);
-    const actualUser = payload?.team.find((user) => `user:${user.id}` === form.assignee);
-    const customName = form.assignee.startsWith("custom:") ? form.assignee.slice(7) : null;
-    try {
-      const result = await createTask({
-        title: form.title.trim(),
-        description: encodeTodoAssignee("", customName),
-        priority: "MEDIUM",
-        category: "OTHER",
-        siteId: null,
-        assignedToId: actualUser?.id ?? null,
-        dueDate: form.date ? new Date(`${form.date}T00:00:00+05:30`) : null,
-        dueTime: null,
-        notes: null,
-        reminderAt: null,
-        attachmentUrl: null,
-      });
-      if (!result.ok) return toast.error("To Do", result.error);
-      toast.success("To Do", "Task added.");
-      onOpenChange(false);
-      setForm({ title: "", date: defaultDate, assignee: "self" });
-      await onCreated();
-    } catch {
-      toast.error("To Do", "Could not save work. Refresh and check the task before retrying.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="max-w-xl">
-      <DialogHeader><DialogTitle>Add work</DialogTitle></DialogHeader>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="sm:col-span-2"><Label>Work</Label><Input autoFocus value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="What needs to be done?" /></div>
-        <div><Label>Date</Label><Input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></div>
-        <div><Label>Assign to</Label><Select value={form.assignee} onValueChange={(value) => setForm({ ...form, assignee: value })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="self">Myself</SelectItem>{payload?.team.map((user) => <SelectItem key={user.id} value={`user:${user.id}`}>{user.name}</SelectItem>)}{customAssignees.map((name) => <SelectItem key={name} value={`custom:${name}`}>{name}</SelectItem>)}</SelectContent></Select></div>
-      </div>
-      <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button><Button loading={saving} onClick={() => void submit()}>Save work</Button></DialogFooter>
-    </DialogContent>
-  </Dialog>;
-}
-
-function AssigneeDialog({ open, onOpenChange, customAssignees, onChange, systemTeam }: {
-  open: boolean; onOpenChange: (open: boolean) => void; customAssignees: string[]; onChange: (names: string[]) => void; systemTeam: TodoPayload["team"];
-}) {
-  const [name, setName] = React.useState("");
-  return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent>
-      <DialogHeader><DialogTitle>Manage Assignees</DialogTitle></DialogHeader>
-      <div>
-        <p className="text-xs text-slate-500">ERP users appear automatically. Add extra field/team names below even if they do not have an ERP login.</p>
-        <div className="mt-4 space-y-2">
-          {systemTeam.map((user) => <div key={user.id} className="flex items-center gap-3 rounded-xl border p-2.5"><div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-700">{user.name.slice(0,1).toUpperCase()}</div><div className="flex-1"><p className="text-sm font-semibold">{user.name}</p><p className="text-[10px] text-slate-400">ERP user · {user.role}</p></div></div>)}
-          {customAssignees.map((value) => <div key={value} className="flex items-center gap-3 rounded-xl border p-2.5"><div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-xs font-bold text-emerald-700">{value.slice(0,1).toUpperCase()}</div><div className="flex-1 text-sm font-semibold">{value}</div><button onClick={() => onChange(customAssignees.filter((name) => name !== value))} className="rounded-lg px-2 py-1 text-xs text-rose-600 hover:bg-rose-50">Remove</button></div>)}
-        </div>
-        <div className="mt-4 flex gap-2"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Add assignee name" /><Button onClick={() => { if (name.trim()) { onChange([...customAssignees, name.trim()]); setName(""); } }}><UserPlus className="h-4 w-4" /> Add</Button></div>
-      </div>
-    </DialogContent>
-  </Dialog>;
 }
 
 function TodoSkeleton() {
