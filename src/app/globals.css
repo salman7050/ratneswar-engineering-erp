@@ -649,11 +649,47 @@
   border-radius: 5px;
   box-shadow: none;
   min-height: 40px;
-  background: var(--background);
+  background: hsl(var(--background));
 }
 .erp-entry label { font-size: 13px; font-weight: 500; }
 .erp-entry form > .grid { row-gap: 16px; column-gap: 20px; }
 .erp-entry form > div:last-child:has(button[type=submit]) {
   position: sticky; bottom: -1px; background: hsl(var(--popover)); padding: 14px 0;
   border-top: 1px solid hsl(var(--border)); z-index: 2;
+}
+
+/* Shared invoice-style entry controls for inline editors and dialogs. */
+:where(main, .erp-entry, .entry-editor) :is(form, .entry-section, .entry-editor, [role=dialog], .entry-fields) :is(input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, button[role=combobox]) {
+  border-radius: 6px;
+  box-shadow: none;
+  min-height: 40px;
+  background: hsl(var(--popover));
+  scroll-margin-block: 90px;
+}
+.entry-section, .erp-entry details:has(input) {
+  grid-column: 1 / -1;
+  min-width: 0;
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+  background: hsl(var(--popover));
+  padding: 0 16px;
+}
+:is(.entry-section,.erp-entry details:has(input)) > summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 15px 0;
+  color: hsl(var(--foreground));
+}
+:is(.entry-section,.erp-entry details:has(input)) > summary::marker { color: hsl(var(--muted-foreground)); }
+:is(.entry-section,.erp-entry details:has(input))[open] { padding-bottom: 18px; }
+.entry-section label, .entry-editor label { font-size: 13px; font-weight: 500; }
+.entry-section > .grid > div { min-width: 0; }
+.erp-entry .entry-actions, .entry-editor > .entry-actions {
+  position: sticky; bottom: 0; z-index: 3; flex-wrap: wrap;
+  padding-block: 12px; background: hsl(var(--popover)); border-top: 1px solid hsl(var(--border));
+}
+@media(max-width: 640px) {
+  .entry-editor > .sticky { flex-wrap: wrap; }
+  .erp-entry:has(input) { width: calc(100% - 16px); max-height: 96dvh; }
 }

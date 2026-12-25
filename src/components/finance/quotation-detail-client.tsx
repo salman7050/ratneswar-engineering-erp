@@ -42,8 +42,8 @@ function quotationFileName(quotation: QuotationDetail) {
 
   const capacityMatch = searchable.match(/\b(\d+(?:\.\d+)?)\s*(kWp|kW|MWp|MW)\b/i);
   const capacityOrWork = capacityMatch
-    ? `${capacityMatch[1]}${capacityMatch[2].replace(/p$/i, "p")}`
-    : safeFilePart((quotation.scope || quotation.subject).split(/[,;|]/)[0].split(/\s+/).slice(0, 5).join(" "), "Work");
+    ? `${capacityMatch[1]}${capacityMatch[2]!.replace(/p$/i, "p")}`
+    : safeFilePart((quotation.scope || quotation.subject).split(/[,;|]/)[0]!.split(/\s+/).slice(0, 5).join(" "), "Work");
 
   const addressLocation = (quotation.clientAddress || "")
     .split(/\r?\n|,/)

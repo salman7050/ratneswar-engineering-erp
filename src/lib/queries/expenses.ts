@@ -66,8 +66,8 @@ export async function getSalaryCostEntries(range?: ExpenseQueryRange) {
       site: dist.site,
       label: dist.label,
       type: dist.type,
-      // Employee site cost is gross; Rattilal cash labour is tracked as the actual cash paid.
-      amount: Number(dist.type === "CASH_LABOUR" ? dist.netPaid : dist.grossAmount),
+      // All salary costs use gross amounts, including cash labour.
+      amount: Number(dist.grossAmount),
       grossAmount: Number(dist.grossAmount),
       netPaid: Number(dist.netPaid),
       isCash: dist.isCash,

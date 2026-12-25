@@ -1,5 +1,6 @@
 "use client";
 
+import { salaryCost } from "./salary-cost";
 import * as XLSX from "xlsx";
 
 export interface ParsedSalaryDistribution {
@@ -57,7 +58,7 @@ function periodFromText(text: string) {
 
 function normalizeSection(raw: string): { label: string; type: ParsedSalaryDistribution["type"]; isCash: boolean; siteHint: string | null } {
   const u = raw.toUpperCase().replace(/\s+/g, " ").trim();
-  if (u.includes("RATTILAL")) return { label: "Rattilal Labour", type: "CASH_LABOUR", isCash: true, siteHint: null };
+  if (/\bRATT?I\s*LAL\b/.test(u)) return { label: "Ratilal Labour", type: "CASH_LABOUR", isCash: true, siteHint: null };
   if (u.includes("GOKUL")) return { label: "Gokul Solar O&M – 2.9 MW", type: "EMPLOYEE_SALARY", isCash: false, siteHint: "GOKUL" };
   if (u.includes("SMALL HYDRO") || u.includes("SHPP-1") || u.includes("SHP-1")) return { label: "SHPP-1", type: "EMPLOYEE_SALARY", isCash: false, siteHint: "SHPP-1" };
   if (u.includes("PUMPING") && u.includes("PS-2")) return { label: "PS-2 PH-2", type: "EMPLOYEE_SALARY", isCash: false, siteHint: "PS-2 PH-2" };
@@ -109,12 +110,9 @@ export async function parseSalaryWorkbook(file: File): Promise<ParsedSalaryWorkb
 
   if (!distributions.length) throw new Error("Could not find SITE TOTAL rows in the salary workbook. Use the same monthly salary format as June 2026.");
 
-  const cashRows = distributions.filter((d) => d.type === "CASH_LABOUR");
   const employeeRows = distributions.filter((d) => d.type !== "CASH_LABOUR");
-  const employeeGross = employeeRows.reduce((sum, d) => sum + d.grossAmount, 0);
+  const { employeeGross, cashLabour, totalManpowerCost } = salaryCost(distributions);
   const bankPayable = employeeRows.reduce((sum, d) => sum + d.netPaid, 0);
-  const cashLabour = cashRows.reduce((sum, d) => sum + d.netPaid, 0);
-  const cashLabourGross = cashRows.reduce((sum, d) => sum + d.grossAmount, 0);
 
   return {
     periodKey: `${period.year}-${String(period.month).padStart(2, "0")}`,
@@ -123,9 +121,9 @@ export async function parseSalaryWorkbook(file: File): Promise<ParsedSalaryWorkb
     title: `Salary ${salarySheet.replace(/^.*SALARY\s*/i, "").trim() || `${period.month}-${period.year}`}`,
     employeeGross: Math.round(employeeGross * 100) / 100,
     bankPayable: Math.round(bankPayable * 100) / 100,
-    cashLabour: Math.round(cashLabour * 100) / 100,
-    cashLabourGross: Math.round(cashLabourGross * 100) / 100,
-    totalManpowerCost: Math.round((employeeGross + cashLabourGross) * 100) / 100,
+    cashLabour,
+    cashLabourGross: cashLabour,
+    totalManpowerCost,
     pfEmployee: Math.round(pfEmployee * 100) / 100,
     pfEmployer: Math.round(pfEmployer * 100) / 100,
     professionalTax: Math.round(professionalTax * 100) / 100,

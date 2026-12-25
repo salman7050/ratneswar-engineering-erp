@@ -1,5 +1,6 @@
 "use client";
 
+import { EntrySection } from "@/components/ui/entry-section";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Pencil } from "lucide-react";
@@ -84,6 +85,7 @@ export function TenderFormDialog({
           <DialogDescription>Tracks the tender from preparation through submission to award.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+<EntrySection title="Tender details" expanded>
           <div className="flex flex-col gap-1.5"><Label>Tender No.</Label><Input required value={form.tenderNo} onChange={(e) => set("tenderNo", e.target.value)} /></div>
           <div className="flex flex-col gap-1.5"><Label>Department / Authority</Label><Input required value={form.department} onChange={(e) => set("department", e.target.value)} placeholder="GETCO / SSNNL / GMDC" /></div>
           <div className="flex flex-col gap-1.5 sm:col-span-2"><Label>Tender Name</Label><Input required value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="11KV Overhead Line — Lakhpat" /></div>
@@ -91,6 +93,7 @@ export function TenderFormDialog({
           <div className="flex flex-col gap-1.5"><Label>EMD Amount (₹, optional)</Label><Input type="number" value={form.emdAmount} onChange={(e) => set("emdAmount", e.target.value)} /></div>
           <div className="flex flex-col gap-1.5"><Label>EMD Deadline</Label><Input type="date" value={form.emdDeadline} onChange={(e) => set("emdDeadline", e.target.value)} /></div>
           <div className="flex flex-col gap-1.5"><Label>Submission Date</Label><Input type="date" value={form.submissionDate} onChange={(e) => set("submissionDate", e.target.value)} /></div>
+</EntrySection><EntrySection title="Site, owner and notes" expanded>
           <div className="flex flex-col gap-1.5">
             <Label>Site (optional)</Label>
             <Select value={form.siteId} onValueChange={(v) => set("siteId", v)}>
@@ -106,6 +109,7 @@ export function TenderFormDialog({
             </Select>
           </div>
           <div className="flex flex-col gap-1.5 sm:col-span-2"><Label>Notes (optional)</Label><Textarea value={form.notes} onChange={(e) => set("notes", e.target.value)} /></div>
+</EntrySection>
           <DialogFooter className="sm:col-span-2">
             <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
             <Button type="submit" variant="gold" loading={loading}>{isEdit ? "Save Changes" : "Create Tender"}</Button>
