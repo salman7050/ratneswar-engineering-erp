@@ -4,7 +4,7 @@ const vm = require("node:vm");
 const ts = require("typescript");
 const zod = require("zod");
 const token = "a".repeat(64);
-const member = { id: "member1" };
+const member = { id: "member1", allSites: false, siteIds: ["PS2"] };
 let active = true, writes = 0, stored;
 const prisma = {
   expenseMember: { findFirst: async () => active ? member : null },
@@ -30,7 +30,11 @@ async function submit(items, t=token) {
   assert.equal((await submit([item],"bad")).status,404);
   assert.equal((await submit([{...item,date:"2026-02-30"}])).status,400);
   assert.equal((await submit([{...item,amount:1.001}])).status,400);
+  assert.equal((await submit([{...item,siteId:"wrong"}])).status,403);
+  assert.equal((await submit([{...item,siteId:null,siteName:"PS2"}])).status,403);
+  member.allSites = true;
   assert.equal((await submit([{...item,siteId:"wrong"}])).status,400);
+  member.allSites = false;
   assert.equal(writes,0);
   assert.equal((await submit([item,{...item, amount:320}])).status,200);
   assert.equal(writes,1);

@@ -5,6 +5,7 @@ import { Check, Copy, FileSpreadsheet, Link2, Plus, RefreshCcw, ShieldOff, Walle
 import { useRouter } from "next/navigation";
 import { useAction } from "@/hooks/use-action";
 import {
+  saveSiteAccess,
   approveExpenseSubmission,
   markExpenseSubmissionPaid,
   createExpenseMember,
@@ -17,8 +18,10 @@ import { uploadDocumentFile } from "@/lib/supabase/storage";
 import { toast } from "@/lib/toast";
 
 type AdminData = {
-  employees: { employeeCode: string; name: string; phone: string | null; designation: string }[];
+  sites: { id: string; name: string }[];
+  employees: { siteId: string | null; employeeCode: string; name: string; phone: string | null; designation: string }[];
   members: Array<{
+    allSites: boolean; siteIds: string[];
     id: string;
     name: string;
     employeeCode: string | null;
@@ -86,10 +89,38 @@ function currentMonth() {
   return new Date().toISOString().slice(0, 7);
 }
 
+type Access = { allSites: boolean; siteIds: string[] };
+
+function SiteAccess({ sites, value, change }: {
+  sites: AdminData["sites"]; value: Access; change: (access: Access) => void;
+}) {
+  return <fieldset className="my-3 grid max-h-48 gap-2 overflow-auto rounded-md border p-3 text-sm">
+    <legend className="px-1 font-medium">Assigned sites</legend>
+    <label><input type="checkbox" checked={value.allSites}
+      onChange={e => change({ allSites: e.target.checked, siteIds: [] })} /> All active sites</label>
+    {!value.allSites && sites.map(site => <label key={site.id}>
+      <input type="checkbox" checked={value.siteIds.includes(site.id)}
+        onChange={e => change({ allSites: false, siteIds: e.target.checked
+          ? [...value.siteIds, site.id] : value.siteIds.filter(id => id !== site.id) })} /> {site.name}
+    </label>)}
+  </fieldset>;
+}
+
+function MemberAccess({ member, sites }: { member: AdminData["members"][number]; sites: AdminData["sites"] }) {
+  const [access, setAccess] = React.useState<Access>({ allSites: member.allSites, siteIds: member.siteIds });
+  const router = useRouter();
+  const save = useAction(saveSiteAccess, { successMessage: "Site access updated", onSuccess: () => router.refresh() });
+  return <details className="mt-2 text-sm">
+    <summary className="cursor-pointer">Site access · {member.allSites ? "All active sites" : sites.filter(s => member.siteIds.includes(s.id)).map(s => s.name).join(", ") || "Unassigned"}</summary>
+    <SiteAccess sites={sites} value={access} change={setAccess} />
+    <button disabled={save.loading} className="rounded bg-slate-900 px-3 py-2 text-white" onClick={() => save.run({ ...access, id: member.id })}>Save site access</button>
+  </details>;
+}
+
 export function ExpensePortalAdmin({ data, canApprove }: { data: AdminData; canApprove: boolean }) {
   const router = useRouter();
   const [tab, setTab] = React.useState<"pending" | "links" | "passbook" | "reviewed">("pending");
-  const [memberForm, setMemberForm] = React.useState({ employeeCode: "", name: "", phone: "", roleLabel: "Site Handler", businessUnit: "Ratneswar Engineering", area: "" });
+  const [memberForm, setMemberForm] = React.useState({ employeeCode: "", name: "", phone: "", roleLabel: "Site Handler", businessUnit: "Ratneswar Engineering", area: "", allSites: false, siteIds: [] as string[] });
   const [advance, setAdvance] = React.useState({ memberId: data.members[0]?.id || "", amount: "", date: new Date().toISOString().slice(0, 10), purpose: "", reference: "" });
   const [advanceProof, setAdvanceProof] = React.useState<File | null>(null);
   const [month, setMonth] = React.useState(currentMonth());
@@ -97,7 +128,7 @@ export function ExpensePortalAdmin({ data, canApprove }: { data: AdminData; canA
 
   const refresh = () => router.refresh();
 
-  const createMember = useAction(createExpenseMember, { successMessage: "Employee expense link created", onSuccess: () => { setMemberForm({ employeeCode: "", name: "", phone: "", roleLabel: "Site Handler", businessUnit: "Ratneswar Engineering", area: "" }); refresh(); } });
+  const createMember = useAction(createExpenseMember, { successMessage: "Employee expense link created", onSuccess: () => { setMemberForm({ employeeCode: "", name: "", phone: "", roleLabel: "Site Handler", businessUnit: "Ratneswar Engineering", area: "", allSites: false, siteIds: [] as string[] }); refresh(); } });
   const activate = useAction(setExpenseMemberActive, { successMessage: "Link status updated", onSuccess: refresh });
   const regenerate = useAction(regenerateExpenseMemberLink, { successMessage: "New permanent link generated", onSuccess: refresh });
   const approve = useAction(approveExpenseSubmission, { successMessage: "Submission approved and posted to passbook", onSuccess: refresh });
@@ -214,7 +245,7 @@ export function ExpensePortalAdmin({ data, canApprove }: { data: AdminData; canA
                           <td className="px-4 py-3 whitespace-nowrap">{dateLabel(item.date)}</td>
                           <td className="py-3">{item.siteName || "General"}</td>
                           <td className="py-3">{pretty(item.category)}</td>
-                          <td className="py-3"><div className="font-medium">{item.description}</div>{item.reimbursementRequested && <div className="text-xs text-amber-700">Reimbursement requested</div>}</td>
+                          <td className="py-3"><div className="whitespace-pre-line font-medium">{item.description}</div>{item.reimbursementRequested && <div className="text-xs text-amber-700">Reimbursement requested</div>}</td>
                           <td className="py-3"><div>{item.paymentMode}</div><div className="text-xs text-slate-400">{item.reference || "—"}</div></td>
                           <td className="py-3 text-xs">{item.receiptUrl ? <a href={`/api/expense-receipt/${item.id}`} target="_blank" rel="noreferrer" className="text-blue-700 underline">View bill</a> : "Missing"}</td>
                           <td className="py-3 pr-4 text-right font-semibold">{money(item.amount)}</td>
@@ -247,14 +278,15 @@ export function ExpensePortalAdmin({ data, canApprove }: { data: AdminData; canA
             <h3 className="font-bold">Create Employee Expense Link</h3>
             <p className="mt-1 text-xs text-slate-500">Permanent link. Employee details remain locked on the form.</p>
             <div className="mt-4 space-y-3">
-              <label className="block text-xs font-semibold">Existing employee<select className="mt-1 w-full rounded-lg border px-3 py-2" value={data.employees.some(e => e.employeeCode === memberForm.employeeCode) ? memberForm.employeeCode : ""} onChange={e => { const employee = data.employees.find(x => x.employeeCode === e.target.value); if (employee) setMemberForm(v => ({ ...v, employeeCode: employee.employeeCode, name: employee.name, phone: employee.phone || "", roleLabel: employee.designation })); }}><option value="">Select employee / enter member manually</option>{data.employees.map(e => <option key={e.employeeCode} value={e.employeeCode}>{e.employeeCode} — {e.name}</option>)}</select></label>
-              <input value={memberForm.employeeCode} onChange={e => setMemberForm(v => ({ ...v, employeeCode: e.target.value }))} placeholder="Employee code *" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm" />
+              <label className="block text-xs font-semibold">Existing employee<select className="mt-1 w-full rounded-lg border px-3 py-2" value={data.employees.some(e => e.employeeCode === memberForm.employeeCode) ? memberForm.employeeCode : ""} onChange={e => { const employee = data.employees.find(x => x.employeeCode === e.target.value); if (employee) setMemberForm(v => ({ ...v, employeeCode: employee.employeeCode, name: employee.name, phone: employee.phone || "", roleLabel: employee.designation, allSites: false, siteIds: employee.siteId ? [employee.siteId] : [] })); }}><option value="">Select employee / enter member manually</option>{data.employees.map(e => <option key={e.employeeCode} value={e.employeeCode}>{e.employeeCode} — {e.name}</option>)}</select></label>
+              <input value={memberForm.employeeCode} onChange={e => setMemberForm(v => ({ ...v, employeeCode: e.target.value, allSites: false, siteIds: [] }))} placeholder="Employee code *" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm" />
               <input value={memberForm.name} onChange={(e) => setMemberForm((v) => ({ ...v, name: e.target.value }))} placeholder="Name" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm" />
               <input value={memberForm.phone} onChange={(e) => setMemberForm((v) => ({ ...v, phone: e.target.value }))} placeholder="Mobile (optional)" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm" />
               <input value={memberForm.roleLabel} onChange={(e) => setMemberForm((v) => ({ ...v, roleLabel: e.target.value }))} placeholder="Role e.g. Site Handler" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm" />
               <input value={memberForm.area} onChange={(e) => setMemberForm((v) => ({ ...v, area: e.target.value }))} placeholder="Area e.g. Rapar / Junagadh" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm" />
               <input value={memberForm.businessUnit} onChange={(e) => setMemberForm((v) => ({ ...v, businessUnit: e.target.value }))} placeholder="Business Unit" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm" />
-              <button disabled={createMember.loading} onClick={() => createMember.run({ ...memberForm, phone: memberForm.phone || null, area: memberForm.area || null })} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white"><Plus className="h-4 w-4" /> Create Link</button>
+              <SiteAccess sites={data.sites} value={memberForm} change={access => setMemberForm(v => ({ ...v, ...access }))} />
+              <button disabled={createMember.loading || (!memberForm.allSites && !memberForm.siteIds.length)} onClick={() => createMember.run({ ...memberForm, phone: memberForm.phone || null, area: memberForm.area || null })} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white"><Plus className="h-4 w-4" /> Create Link</button>
             </div>
           </div>
 
@@ -265,7 +297,7 @@ export function ExpensePortalAdmin({ data, canApprove }: { data: AdminData; canA
                 <div key={member.id} className="flex flex-col gap-3 px-4 py-4 lg:flex-row lg:items-center lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{member.name} · {member.employeeCode || "No code"}</span><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${member.isActive ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{member.isActive ? "ACTIVE" : "REVOKED"}</span></div>
-                    <p className="mt-1 text-xs text-slate-500">{member.roleLabel} · {member.area || "No area"} · {member.phone || "No mobile"}</p>
+                    <p className="mt-1 text-xs text-slate-500">{member.roleLabel} · {member.area || "No area"} · {member.phone || "No mobile"}</p><MemberAccess member={member} sites={data.sites} />
                     <p className="mt-1 text-xs text-slate-400">{member.submissionCount} submissions · {member.passbookCount} passbook entries</p>
                   </div>
                   <div className="flex flex-wrap gap-2">

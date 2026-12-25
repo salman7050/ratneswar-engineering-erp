@@ -29,7 +29,7 @@ export function NavLink({ item, collapsed }: { item: NavItem; collapsed: boolean
 const groups = [
   { label: "Workspace", items: ["/dashboard", "/sites", "/clients", "/vendors"] },
   { label: "Commercial", items: ["/quotations", "/purchase-orders", "/invoices", "/expenses", "/salary", "/billing"] },
-  { label: "Records", items: ["/analytics", "/documents"] },
+  { label: "Records", items: ["/analytics", "/our-work", "/documents"] },
 ];
 
 export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void; brand: { name: string; tagline: string; logoUrl?: string | null } }) {

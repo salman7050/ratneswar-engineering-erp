@@ -301,3 +301,39 @@ export async function repeatInvoice(sourceId: string, invoiceDate: string, reque
   revalidatePath("/billing");
   return ok(result);
 }
+
+export async function changeInvoiceSerial(input: { id: string; previous: string; serial: number }) {
+  const { user, error } = await authorize("invoices", "edit");
+  if (!user) return error;
+  const parsed = z.object({
+    id: z.string().min(1), previous: z.string().regex(/^RE\/INV\/\d{2}-\d{2}\/\d+$/),
+    serial: z.number().int().min(1).max(9999999),
+  }).safeParse(input);
+  if (!parsed.success) return fail("Enter a valid invoice serial.");
+  const { id, previous, serial } = parsed.data;
+  const financialYear = previous.split("/")[2]!;
+  const invoiceNo = `RE/INV/${financialYear}/${String(serial).padStart(3, "0")}`;
+  try {
+    await prisma.$transaction(async tx => {
+      await tx.documentSequence.upsert({
+        where: { kind_financialYear: { kind: "INVOICE", financialYear } },
+        create: { kind: "INVOICE", financialYear, nextValue: serial + 1 },
+        update: { updatedAt: new Date() },
+      });
+      await tx.documentSequence.updateMany({
+        where: { kind: "INVOICE", financialYear, nextValue: { lte: serial } },
+        data: { nextValue: serial + 1 },
+      });
+      await tx.invoice.update({ where: { id, invoiceNo: previous }, data: { invoiceNo } });
+      await tx.auditLog.create({ data: { userId: user.id, action: "INVOICE_RENUMBERED",
+        entityType: "Invoice", entityId: id, metadata: { previous, invoiceNo } } });
+    });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return fail("That invoice number is already used.");
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025") return fail("Refresh to see the latest invoice number.");
+    throw err;
+  }
+  revalidatePath("/invoices");
+  revalidatePath(`/invoices/${id}`);
+  return ok({ invoiceNo });
+}

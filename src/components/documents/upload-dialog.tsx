@@ -32,16 +32,18 @@ const CATEGORIES = [
 ];
 
 export function UploadDialog({
-  sites, employees,
+  sites, employees, portfolio = false,
 }: {
+  portfolio?: boolean;
   sites: { id: string; name: string }[];
   employees: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
-  const [category, setCategory] = React.useState("OTHER");
+  const [category, setCategory] = React.useState(portfolio ? "WORK_ORDER" : "OTHER");
   const [siteId, setSiteId] = React.useState("");
   const [employeeId, setEmployeeId] = React.useState("");
+  const [title, setTitle] = React.useState("");
   const [saving, setSaving] = React.useState(false);
 
   async function handleUploaded(files: UploadedFile[]) {
@@ -49,7 +51,7 @@ export function UploadDialog({
     let successCount = 0;
     for (const file of files) {
       const result = await createDocument({
-        name: file.name,
+        name: category === "WORK_ORDER" && title.trim() ? title.trim() : file.name,
         category: category as any,
         fileUrl: file.url,
         fileSize: file.size,
@@ -64,6 +66,7 @@ export function UploadDialog({
     setSaving(false);
     if (successCount > 0) {
       toast.success(`${successCount} document${successCount === 1 ? "" : "s"} saved`);
+      setTitle("");
       setOpen(false);
       router.refresh();
     }
@@ -71,7 +74,7 @@ export function UploadDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild><Button variant="gold"><UploadCloud className="h-4 w-4" /> Upload</Button></DialogTrigger>
+      <DialogTrigger asChild><Button variant="gold"><UploadCloud className="h-4 w-4" /> {portfolio ? "Upload work order" : "Upload"}</Button></DialogTrigger>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Upload Documents</DialogTitle>
@@ -81,7 +84,7 @@ export function UploadDialog({
         <div className="grid grid-cols-2 gap-3">
           <div className="flex flex-col gap-1.5">
             <Label>Category</Label>
-            <Select value={category} onValueChange={setCategory}>
+            <Select disabled={portfolio} value={category} onValueChange={setCategory}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>{CATEGORIES.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
             </Select>
@@ -102,6 +105,9 @@ export function UploadDialog({
           </div>
         </div>
 
+        {category === "WORK_ORDER" && <label className="grid gap-2">Project title and scope
+          <input className="rounded border p-2" maxLength={150} value={title} onChange={e => setTitle(e.target.value)} placeholder="Client · Work performed · Quantity or capacity" />
+        </label>}
         <DropzoneUploader onFilesUploaded={handleUploaded} />
         {saving && <p className="text-center text-xs text-muted-foreground">Saving document records…</p>}
       </DialogContent>

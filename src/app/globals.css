@@ -638,3 +638,22 @@
 @media print {
   .re-invoice-copy .re-invoice-tax-lines { break-inside: avoid; }
 }
+
+.erp-entry:has(form), .erp-entry:has(input) {
+  max-height: 92dvh;
+  overflow-y: auto;
+  border-radius: 10px;
+  padding: clamp(16px, 3vw, 32px);
+}
+.erp-entry :is(input:not([type=checkbox]):not([type=radio]),textarea,button[role=combobox]) {
+  border-radius: 5px;
+  box-shadow: none;
+  min-height: 40px;
+  background: var(--background);
+}
+.erp-entry label { font-size: 13px; font-weight: 500; }
+.erp-entry form > .grid { row-gap: 16px; column-gap: 20px; }
+.erp-entry form > div:last-child:has(button[type=submit]) {
+  position: sticky; bottom: -1px; background: hsl(var(--popover)); padding: 14px 0;
+  border-top: 1px solid hsl(var(--border)); z-index: 2;
+}
