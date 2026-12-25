@@ -1,5 +1,6 @@
 "use server";
 
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -77,20 +78,33 @@ export async function createInvoice(input: z.infer<typeof invoiceSchema>) {
 
   const { items, ...rest } = parsed.data;
   const totals = computeItems(items);
-  const invoice = await prisma.$transaction(async (tx) => {
-    const invoiceNo = await generateDocumentNumber("INVOICE", rest.date, tx);
-    return tx.invoice.create({
-      data: {
-        ...cleanEmpty(rest),
-        invoiceNo,
-        taxableValue: totals.taxableValue,
-        taxAmount: totals.taxAmount,
-        grandTotal: totals.grandTotal,
-        createdById: user.id,
-        items: { create: totals.computed },
-      },
-    });
-  });
+  const invoice = await (async () => {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const invoiceNo = await generateDocumentNumber("INVOICE", rest.date, tx);
+        return tx.invoice.create({
+          data: {
+            ...cleanEmpty(rest),
+            invoiceNo,
+            taxableValue: totals.taxableValue,
+            taxAmount: totals.taxAmount,
+            grandTotal: totals.grandTotal,
+            createdById: user.id,
+            items: { create: totals.computed },
+          },
+        });
+      });
+    } catch (error) {
+      if (rest.billingContractId && rest.billingMonth &&
+          error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002" &&
+          await prisma.invoice.findUnique({
+            where: { billingContractId_billingMonth: { billingContractId: rest.billingContractId, billingMonth: rest.billingMonth } },
+            select: { id: true },
+          })) return null;
+      throw error;
+    }
+  })();
+  if (!invoice) return fail("An invoice already exists for this billing template and month.");
 
   await prisma.auditLog.create({ data: { action: "INVOICE_GENERATED", entityType: "Invoice", entityId: invoice.id, userId: user.id, metadata: { invoiceNo: invoice.invoiceNo, invoiceType: invoice.invoiceType } } });
   revalidatePath("/invoices");
