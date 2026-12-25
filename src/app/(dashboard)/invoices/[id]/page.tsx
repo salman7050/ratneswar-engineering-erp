@@ -1,3 +1,4 @@
+import { RepeatInvoiceDialog } from "@/components/finance/repeat-invoice-dialog";
 import { InvoiceDraftActions } from "@/components/finance/invoice-draft-actions";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -53,6 +54,8 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           {invoice.status === "DRAFT" && <InvoiceDraftActions id={invoice.id} number={invoice.invoiceNo}
             canFinalize={can(user.role, "invoices", "edit")}
             canDelete={!invoice.payments.length && can(user.role, "invoices", "delete")} />}
+          {can(user.role, "invoices", "create") && !invoice.billingContractId && <RepeatInvoiceDialog invoiceId={invoice.id} buyer={invoice.buyerName} />}
+          {can(user.role, "billing", "create") && invoice.billingContractId && <Button asChild><Link href={"/billing?template=" + encodeURIComponent(invoice.billingContractId)}>Repeat invoice</Link></Button>}
           <InvoiceFormDialog invoice={invoice} suggestedNo={suggestedNo} sites={sites} bankAccounts={bankAccounts} clients={masters.clients} subcontractors={masters.subcontractors} signatures={signatures} />
           {can(user.role, "billing", "create") && !invoice.billingContractId && <Button asChild variant="outline"><Link href={"/billing?fromInvoice=" + encodeURIComponent(invoice.id)}>Save as billing template</Link></Button>}
           <PrintButton filename={`Invoice_${invoice.invoiceNo.replace(/[^A-Za-z0-9_-]+/g, "_")}_${invoice.buyerName.replace(/[^A-Za-z0-9_-]+/g, "_")}.pdf`} />

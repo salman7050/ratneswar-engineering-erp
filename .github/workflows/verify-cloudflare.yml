@@ -6,6 +6,8 @@ on:
       - ".github/workflows/verify-cloudflare.yml"
       - "src/**"
       - "scripts/test-prisma-request-isolation.cjs"
+      - "scripts/test-expense-site-report.cjs"
+      - "scripts/test-expense-portal.cjs"
       - "prisma/**"
       - "next.config.mjs"
       - "open-next.config.ts"
@@ -33,6 +35,8 @@ jobs:
           cache: "npm"
       - run: npm ci
       - run: node scripts/test-prisma-request-isolation.cjs
+      - run: node scripts/test-expense-site-report.cjs
+      - run: node scripts/test-expense-portal.cjs
       - run: npx prisma generate
       - run: npm run cf:build
       - run: npx wrangler deploy --dry-run --outdir=.wrangler-dry

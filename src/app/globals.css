@@ -188,29 +188,12 @@
   }
 }
 
-/* Option 3: subtle mesh and dot-grid shared by all authenticated pages. */
 .erp-shell {
-  background:
-    radial-gradient(circle at 6% 92%, rgba(16,185,129,.12), transparent 28%),
-    radial-gradient(circle at 92% 8%, rgba(59,130,246,.14), transparent 30%),
-    #f3f8fc;
-}
-.erp-shell::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  opacity: .22;
-  background-image: radial-gradient(rgba(72,124,169,.32) .65px, transparent .65px);
-  background-size: 22px 22px;
-  mask-image: linear-gradient(to bottom right, transparent 12%, #000 52%, transparent 92%);
+  background: #f4f6f9;
 }
 .erp-glass-surface {
-  background: rgba(255,255,255,.76);
-  border: 1px solid rgba(117,164,204,.20);
-  box-shadow: 0 22px 60px -34px rgba(24,75,119,.36), inset 0 1px 0 rgba(255,255,255,.88);
-  backdrop-filter: blur(22px) saturate(145%);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  background: white;
+  border: 1px solid #e2e8f0;
 }
 
 /* ═══════════════════ Scrollbars, loading, misc utilities ═══════════════════ */

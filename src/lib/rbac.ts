@@ -24,7 +24,7 @@ export const PERMISSIONS: Matrix = {
   purchase_orders: { view: CORE, create: CORE, edit: CORE, delete: CORE, approve: ["OWNER"] },
   inventory: { view: [], create: [], edit: [], delete: [] },
   reports: { view: CORE },
-  users: { view: OWNER_ADMIN, create: OWNER_ADMIN, edit: OWNER_ADMIN, delete: OWNER_ADMIN },
+  users: { view: ["OWNER"], create: ["OWNER"], edit: ["OWNER"], delete: ["OWNER"] },
   settings: { view: OWNER_ADMIN, edit: OWNER_ADMIN },
 };
 

@@ -5,16 +5,16 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-all duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-40 active:scale-[0.97] [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        // Linear-style high-contrast primary
+        // Primary action
         default:
-          "bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-soft-md hover:from-blue-500 hover:to-blue-600 hover:shadow-soft-lg hover:-translate-y-px",
-        // Legacy name retained for compatibility; visual is approved blue-green.
+          "bg-slate-800 text-white hover:bg-slate-700",
+        // Existing alternate primary actions share this treatment.
         gold:
-          "bg-gradient-to-r from-emerald-600 to-blue-600 text-white shadow-glow-gold hover:from-emerald-500 hover:to-blue-500 hover:-translate-y-px",
+          "bg-slate-800 text-white hover:bg-slate-700",
         glass:
           "glass text-foreground hover:bg-white/[0.08] hover:border-white/20 shadow-soft-sm",
         outline:

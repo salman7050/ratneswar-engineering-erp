@@ -17,7 +17,7 @@ export async function getExpenses(range?: ExpenseQueryRange) {
     where: dateWhere(range) ? { date: dateWhere(range) } : undefined,
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
     include: {
-      site: { select: { id: true, name: true } },
+      site: { select: { id: true, name: true, siteCode: true } },
       vendor: { select: { id: true, name: true } },
       purchaseOrder: { select: { id: true, poNo: true, vendorName: true } },
       createdBy: { select: { name: true } },
@@ -51,7 +51,7 @@ export async function getSalaryCostEntries(range?: ExpenseQueryRange) {
     include: {
       distributions: {
         orderBy: { sortOrder: "asc" },
-        include: { site: { select: { id: true, name: true } } },
+        include: { site: { select: { id: true, name: true, siteCode: true } } },
       },
     },
   });

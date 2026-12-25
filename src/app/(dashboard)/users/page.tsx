@@ -15,7 +15,7 @@ export default async function UsersPage() {
       <div>
         <Eyebrow className="text-brand-gold-light/80">Administration</Eyebrow>
         <H1 className="text-2xl md:text-3xl">Access Control</H1>
-        <Muted className="mt-1">Keep only the Admin account and Owner account that need ERP access. Employee records and employee logins are not part of this workflow.</Muted>
+        <Muted className="mt-1">Manage Owner and Admin accounts. Employees use their individual expense links.</Muted>
       </div>
       <UsersClient users={users} />
     </div>
