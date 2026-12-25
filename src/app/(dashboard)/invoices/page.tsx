@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Receipt } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
-import { getInvoices, suggestNextInvoiceNumber, getInvoiceMasterOptions } from "@/lib/queries/invoices";
+import { getInvoices, suggestNextInvoiceNumber, getInvoiceMasterOptions, getInvoiceDefaults } from "@/lib/queries/invoices";
 import { getSites } from "@/lib/queries/sites";
 import { getBankAccounts, getSignatureAssets } from "@/lib/queries/finance-settings";
 import { InvoiceFormDialog } from "@/components/finance/invoice-form-dialog";
@@ -18,8 +18,8 @@ const STATUS_VARIANT = { DRAFT: "outline", GENERATED: "info", PAID: "success", O
 
 export default async function InvoicesPage() {
   await requirePermission("invoices", "view");
-  const [invoices, sites, bankAccounts, suggestedNo, masters, signatures] = await Promise.all([
-    getInvoices(), getSites(), getBankAccounts(), suggestNextInvoiceNumber(), getInvoiceMasterOptions(), getSignatureAssets(),
+  const [invoices, sites, bankAccounts, suggestedNo, masters, signatures, defaults] = await Promise.all([
+    getInvoices(), getSites(), getBankAccounts(), suggestNextInvoiceNumber(), getInvoiceMasterOptions(), getSignatureAssets(), getInvoiceDefaults(),
   ]);
 
   const totalOutstanding = invoices.reduce((s, i) => s + (i.grandTotal - i.amountPaid), 0);
@@ -32,7 +32,7 @@ export default async function InvoicesPage() {
           <H1 className="text-2xl md:text-3xl">Invoices</H1>
           <Muted className="mt-1">{invoices.length} invoice{invoices.length === 1 ? "" : "s"} · {formatINR(totalOutstanding)} outstanding</Muted>
         </div>
-        <InvoiceFormDialog suggestedNo={suggestedNo} sites={sites} bankAccounts={bankAccounts} clients={masters.clients} subcontractors={masters.subcontractors} signatures={signatures} />
+        <InvoiceFormDialog suggestedNo={suggestedNo} sites={sites} bankAccounts={bankAccounts} clients={masters.clients} subcontractors={masters.subcontractors} signatures={signatures} defaults={defaults} />
       </div>
 
       {invoices.length === 0 ? (

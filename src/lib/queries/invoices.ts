@@ -94,3 +94,60 @@ export async function getBillingTemplateSource(id: string) {
 }
 
 export type BillingTemplateSource = NonNullable<Awaited<ReturnType<typeof getBillingTemplateSource>>>;
+
+const invoiceDefaultsLineFields = {
+  description: true, testingDescription: true, hsnCode: true,
+  unit: true, quantity: true, rate: true, gstPercent: true,
+} as const;
+
+export async function getInvoiceDefaults() {
+  const [contracts, invoices] = await Promise.all([
+    prisma.billingContract.findMany({
+      where: { active: true },
+      orderBy: [{ title: "asc" }, { id: "asc" }],
+      select: {
+        id: true, title: true, contractNo: true, startDate: true, creditDays: true,
+        cycleStartDay: true, clientId: true, siteId: true, subcontractorId: true,
+        buyerOrderNo: true, buyerOrderDate: true, destination: true, tenderNo: true,
+        paymentTerms: true, gstType: true, notes: true,
+        site: { select: { clientId: true } },
+        lineTemplates: {
+          where: { active: true }, orderBy: { sortOrder: "asc" },
+          select: { ...invoiceDefaultsLineFields, category: true },
+        },
+      },
+    }),
+    prisma.invoice.findMany({
+      where: { billingContractId: null, OR: [{ clientId: { not: null } }, { siteId: { not: null } }] },
+      distinct: ["clientId", "siteId", "subcontractorId"],
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+      select: {
+        id: true, invoiceNo: true, date: true, dueDate: true, invoiceType: true,
+        billingMonth: true, periodFrom: true, periodTo: true,
+        clientId: true, siteId: true, subcontractorId: true, bankAccountId: true,
+        buyerName: true, buyerAddress: true, buyerGstin: true, buyerPan: true,
+        placeOfSupply: true, referenceNo: true, referenceDate: true, poRefNo: true,
+        buyerOrderDate: true, destination: true, tenderNo: true, tenderId: true,
+        dispatchThrough: true, paymentTerms: true, termsOfDelivery: true, gstType: true, remarks: true,
+        items: { orderBy: { sortOrder: "asc" }, select: { ...invoiceDefaultsLineFields, workCategory: true } },
+      },
+    }),
+  ]);
+  return {
+    contracts: contracts.map(({ site, clientId, lineTemplates, ...contract }) => ({
+      ...contract,
+      clientId: clientId ?? site.clientId,
+      items: lineTemplates.map(({ category, quantity, rate, gstPercent, ...line }) => ({
+        ...line, workCategory: category, quantity: String(quantity), rate: String(rate), gstPercent: String(gstPercent),
+      })),
+    })).filter((contract) => contract.clientId),
+    invoices: invoices.map(({ items, ...invoice }) => ({
+      ...invoice,
+      items: items.map(({ quantity, rate, gstPercent, ...line }) => ({
+        ...line, quantity: String(quantity), rate: String(rate), gstPercent: String(gstPercent),
+      })),
+    })),
+  };
+}
+
+export type InvoiceDefaults = Awaited<ReturnType<typeof getInvoiceDefaults>>;
