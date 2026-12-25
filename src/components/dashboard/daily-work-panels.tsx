@@ -9,6 +9,7 @@ import { TaskFormDialog } from "@/components/command-center/task-form-dialog";
 import { updateTaskStatus } from "@/lib/actions/command-center-actions";
 import { toast } from "@/lib/toast";
 import type { TaskRowData } from "@/components/command-center/types";
+import { workLabel } from "@/lib/work-sharing";
 import { cn } from "@/lib/utils";
 
 function formatDate(value: Date | string | null) {
@@ -39,6 +40,7 @@ function WorkRow({ task, pending = false }: { task: TaskRowData; pending?: boole
       >{done && <Check className="h-3 w-3" />}</button>
       <div className="min-w-0 flex-1">
         <p className={cn("break-words text-[13px] font-medium text-slate-800", done && "text-slate-400 line-through")}>{task.title}</p>
+        {workLabel(task) && <p className="text-xs text-blue-700">{workLabel(task)}</p>}
         {task.site?.name && <p className="mt-0.5 truncate text-[11px] text-slate-400">{task.site.name}</p>}
       </div>
       {pending && (

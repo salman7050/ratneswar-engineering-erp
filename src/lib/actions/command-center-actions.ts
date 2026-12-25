@@ -1,5 +1,6 @@
 "use server";
 
+import { partners, commonWork } from "@/lib/work-sharing";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -16,6 +17,7 @@ function dateOnly(d: Date | string): Date {
 // ── Tasks (Section 3 Today's Plan + Section 9 Task Management) ────
 
 const taskSchema = z.object({
+  recipient: z.enum([...partners, "Common"]).optional(),
   title: z.string().min(2, "Title is too short").max(200),
   description: z.string().max(2000).optional().nullable(),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]).default("MEDIUM"),
@@ -41,11 +43,29 @@ export async function createTask(input: z.infer<typeof taskSchema>) {
   const parsed = taskSchema.safeParse(input);
   if (!parsed.success) return zodError(parsed.error);
 
+  const { recipient, ...data } = parsed.data;
+  let assignedToId = user.id;
+  if (recipient || (data.assignedToId && data.assignedToId !== user.id)) {
+    const members = await prisma.user.findMany({
+      where: { isActive: true, OR: [
+        { name: partners[0], role: "ADMIN" },
+        { name: partners[1], role: "OWNER" },
+      ] },
+      select: { id: true, name: true },
+    });
+    const sender = members.find(member => member.id === user.id);
+    if (!sender || members.length !== new Set(members.map(m => m.name)).size) return fail("Check team access.");
+    const target = members.find(member => recipient === "Common" ? member.id !== user.id :
+      recipient ? member.name === recipient : member.id === data.assignedToId);
+    if (!target) return fail("Selected teammate is unavailable.");
+    assignedToId = target.id;
+  }
   const task = await prisma.task.create({
     data: {
-      ...parsed.data,
+      ...data,
+      notes: recipient === "Common" ? commonWork : data.notes === commonWork ? null : data.notes,
       dueDate: parsed.data.dueDate ? dateOnly(parsed.data.dueDate) : null,
-      assignedToId: parsed.data.assignedToId || user.id,
+      assignedToId,
       createdById: user.id,
     },
   });
