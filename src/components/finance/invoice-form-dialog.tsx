@@ -186,9 +186,11 @@ export function InvoiceFormDialog({
     const source = selectedSourceId
       ? matching.find((entry) => entry.id === selectedSourceId)
       : matching.length === 1 ? matching[0] : undefined;
-    const clientSites = clientId ? sites.filter((site) => site.clientId === clientId) : [];
-    const onlySite = clientSites.length === 1 ? clientSites[0]?.id : undefined;
-    const resolvedSiteId = source ? source.siteId ?? "" : siteId || onlySite || "";
+    const possibleSites = new Set(matching.length
+      ? matching.map((entry) => entry.siteId)
+      : sites.filter((site) => clientId && site.clientId === clientId).map((site) => site.id));
+    const onlySite = possibleSites.size === 1 ? [...possibleSites][0] : undefined;
+    const resolvedSiteId = source ? (source.siteId ?? "") : (siteId || onlySite || "");
     const site = sites.find((entry) => entry.id === resolvedSiteId);
     const contract = source?.contract;
     const previous = source?.previous;
@@ -329,7 +331,7 @@ export function InvoiceFormDialog({
   const sources = isEdit ? [] : getSources(form.clientId, form.siteId);
   const selectedSource = sources.find((entry) => entry.id === sourceId);
   const siteOptions = !isEdit && form.clientId
-    ? sites.filter((site) => site.clientId === form.clientId || getSources(form.clientId, site.id).length)
+    ? sites.filter((site) => !site.clientId || site.clientId === form.clientId || getSources(form.clientId, site.id).length)
     : sites;
   const selectedDate = new Date(form.date + "T12:00:00");
   const year = selectedDate.getFullYear() - (selectedDate.getMonth() < 3 ? 1 : 0);
