@@ -202,12 +202,13 @@ function ContractDialog({ data, contract, source }: { data: BillingCenterData; c
   );
 }
 
-function MonthlyInvoiceDialog({ data, initialContractId }: { data: BillingCenterData; initialContractId?: string }) {
+function MonthlyInvoiceDialog({ data, initialContractId, startOpen = false }: { data: BillingCenterData; initialContractId?: string; startOpen?: boolean }) {
   const router = useRouter();
-  const [open, setOpen] = React.useState(false);
+  const [open, setOpen] = React.useState(startOpen);
   const [contractId, setContractId] = React.useState(initialContractId ?? data.contracts[0]?.id ?? "");
   const [date, setDate] = React.useState(() => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }));
-  const [billingMonth, setBillingMonth] = React.useState(() => date.slice(0, 7));
+  const [monthOverride, setBillingMonth] = React.useState("");
+  const billingMonth = monthOverride || date.slice(0, 7);
   const contract = data.contracts.find((item) => item.id === contractId);
   const raId = React.useId();
   const [runningAccountOverride, setRunningAccount] = React.useState<string | null>(null);
@@ -233,26 +234,39 @@ function MonthlyInvoiceDialog({ data, initialContractId }: { data: BillingCenter
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild><Button variant={initialContractId ? "outline" : "default"} size={initialContractId ? "sm" : "default"}><FilePlus2 /> {initialContractId ? "Bill this site" : "Generate Monthly Invoice"}</Button></DialogTrigger>
-      <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">
-        <DialogHeader><DialogTitle>Generate Monthly Site Invoice</DialogTitle><DialogDescription>Select the site contract. Customer, issuer, reference, descriptions and rates come from the saved template.</DialogDescription></DialogHeader>
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="sm:col-span-2"><Label>Billing Contract / Site</Label><Select value={contractId} onValueChange={value => { setContractId(value); setRunningAccount(null); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{data.contracts.map((item) => <SelectItem key={item.id} value={item.id}>{item.site.siteCode ? `${item.site.siteCode} — ` : ""}{item.title} → {item.client?.name ?? item.subcontractor?.name}</SelectItem>)}</SelectContent></Select></div>
-            <div><Label>Invoice Date</Label><Input required type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-            <div><Label>Billing Month</Label><Input required type="month" value={billingMonth} onChange={(e) => { setBillingMonth(e.target.value); setRunningAccount(null); }} /></div>
-            <div className="sm:col-span-2 rounded-lg bg-muted/40 px-4 py-3 text-sm"><b>Invoice To:</b> {contract?.client?.legalName || contract?.client?.name || "Select buyer in template"}<br />{contract && <span>Issued by · {contract.subcontractor?.legalName || contract.subcontractor?.name || "Ratneswar Engineering"}</span>}<br />{contract?.contractNo && <span>Fixed reference · {contract.contractNo}{contract.startDate && ` · ${new Date(contract.startDate).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}`}</span>}</div>
-          </div>
-          <div><Label htmlFor={raId}>RA reference (optional)</Label>
-            <Input id={raId} value={runningAccount} maxLength={50} placeholder="RA-1, RA-2…" onChange={e => setRunningAccount(e.target.value)} />
-          </div>
-          <ul className="divide-y rounded-lg border px-4 text-sm">
-            {lines.map(line => <li key={line.id} className="flex justify-between gap-4 py-2">
-              <span className="whitespace-pre-wrap">{line.description}</span>
-              <span className="shrink-0">{line.quantity} {line.unit} × {formatINR(line.rate)}</span>
-            </li>)}
-          </ul>
-          <div className="flex justify-end rounded-xl bg-primary px-5 py-4 text-primary-foreground"><div className="text-right"><div className="text-xs opacity-70">Estimated total including GST</div><div className="text-2xl font-black">{formatINR(total)}</div></div></div>
-          <DialogFooter><DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>{ready && <Button variant="outline" asChild><Link href={proformaUrl} target="_blank" rel="noopener">Preview PI</Link></Button>}<Button type="submit" variant="gold" disabled={!ready} loading={loading}>Generate Invoice</Button></DialogFooter>
+      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Monthly invoice</DialogTitle>
+          <DialogDescription>Uses your saved billing details and rates.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          {!initialContractId && <div>
+            <Label>Billing template</Label>
+            <Select value={contractId} onValueChange={value => { setContractId(value); setRunningAccount(null); }}>
+              <SelectTrigger><SelectValue placeholder="Select template" /></SelectTrigger>
+              <SelectContent>{data.contracts.map(item => <SelectItem key={item.id} value={item.id}>
+                {item.title} · {item.client?.name || item.site.name}
+              </SelectItem>)}</SelectContent>
+            </Select>
+          </div>}
+          {contract && <div className="rounded-lg border bg-muted/30 p-4">
+            <p className="font-semibold">{contract.client?.legalName || contract.client?.name || contract.title}</p>
+            <p className="text-sm text-muted-foreground">{contract.site.name} · {lines.length} items</p>
+            <p className="mt-2 text-sm">Total including GST <strong className="ml-1 tabular-nums">{formatINR(total)}</strong></p>
+          </div>}
+          <div><Label htmlFor={raId + "-date"}>Invoice date</Label><Input id={raId + "-date"} required type="date" value={date} onChange={event => setDate(event.target.value)} /></div>
+          <details className="rounded-lg border p-3 text-sm">
+            <summary className="cursor-pointer font-medium">Billing period and reference</summary>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div><Label htmlFor={raId + "-month"}>Billing month</Label><Input id={raId + "-month"} type="month" value={billingMonth} onChange={event => { setBillingMonth(event.target.value); setRunningAccount(null); }} /></div>
+              <div><Label htmlFor={raId}>RA reference</Label><Input id={raId} value={runningAccount} maxLength={50} onChange={event => setRunningAccount(event.target.value)} /></div>
+            </div>
+          </details>
+          <DialogFooter>
+            <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
+            {ready && <Button variant="outline" asChild><Link href={proformaUrl} target="_blank" rel="noopener">Preview PI</Link></Button>}
+            <Button type="submit" disabled={!ready} loading={loading}>Generate invoice</Button>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
@@ -261,11 +275,11 @@ function MonthlyInvoiceDialog({ data, initialContractId }: { data: BillingCenter
 
 type BillingCapabilities = { create: boolean; edit: boolean };
 
-export function BillingCenter({ data, capabilities, source }: { data: BillingCenterData; capabilities: BillingCapabilities; source?: BillingTemplateSource }) {
+export function BillingCenter({ data, capabilities, source, quickTemplate }: { data: BillingCenterData; capabilities: BillingCapabilities; source?: BillingTemplateSource; quickTemplate?: string }) {
   return (
     <div className="flex flex-col gap-6">
       {capabilities.create && <div className="flex flex-wrap gap-2">
-        {capabilities.create && <MonthlyInvoiceDialog data={data} />}
+        {capabilities.create && <MonthlyInvoiceDialog key={quickTemplate ?? "manual"} data={data} initialContractId={quickTemplate} startOpen={Boolean(quickTemplate)} />}
         {capabilities.create && <ContractDialog data={data} source={source} />}
         {capabilities.create && <PartyDialog type="client" />}
         {capabilities.create && <PartyDialog type="subcontractor" />}

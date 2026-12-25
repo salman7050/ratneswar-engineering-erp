@@ -213,3 +213,77 @@ export async function deletePayment(id: string, invoiceId: string) {
   revalidatePath("/invoices");
   return ok(undefined);
 }
+
+export async function repeatInvoice(sourceId: string, invoiceDate: string, requestId: string) {
+  const { user, error } = await authorize("invoices", "create");
+  if (!user) return error;
+
+  const input = z.object({
+    sourceId: z.string().min(1),
+    invoiceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    requestId: z.string().uuid(),
+  }).safeParse({ sourceId, invoiceDate, requestId });
+  if (!input.success) return fail("Enter a valid invoice date.");
+
+  const date = new Date(invoiceDate + "T00:00:00Z");
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== invoiceDate) return fail("Enter a valid invoice date.");
+  const auditId = "invoice-repeat-" + requestId;
+  const result = await prisma.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${auditId}, 0))`;
+    const prior = await tx.auditLog.findUnique({ where: { id: auditId } });
+    if (prior) {
+      if (prior.userId !== user.id || prior.action !== "INVOICE_REPEATED") return null;
+      return tx.invoice.findUnique({ where: { id: prior.entityId }, select: { id: true } });
+    }
+
+    const source = await tx.invoice.findUnique({
+      where: { id: sourceId },
+      include: { items: { orderBy: { sortOrder: "asc" } } },
+    });
+    if (!source || source.billingContractId || !source.items.length) return null;
+
+    const monthShift = (date.getUTCFullYear() - source.date.getUTCFullYear()) * 12
+      + date.getUTCMonth() - source.date.getUTCMonth();
+    const shiftPeriod = (value: Date | null) => {
+      if (!value) return null;
+      const indiaTime = new Date(value.getTime() + 330 * 60_000);
+      const year = indiaTime.getUTCFullYear();
+      const month = indiaTime.getUTCMonth();
+      const oldLast = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+      const newLast = new Date(Date.UTC(year, month + monthShift + 1, 0)).getUTCDate();
+      const day = indiaTime.getUTCDate();
+      indiaTime.setUTCDate(1);
+      indiaTime.setUTCMonth(month + monthShift, day === oldLast ? newLast : Math.min(day, newLast));
+      return new Date(indiaTime.getTime() - 330 * 60_000);
+    };
+
+    const invoiceNo = await generateDocumentNumber("INVOICE", date, tx);
+    const invoice = await tx.invoice.create({
+      data: {
+        invoiceNo, date, status: "DRAFT", createdById: user.id,
+        invoiceType: source.invoiceType,
+        billingMonth: source.billingMonth ? shiftPeriod(new Date(source.billingMonth + "-01T00:00:00Z"))?.toISOString().slice(0, 7) : null,
+        dueDate: source.dueDate ? new Date(date.getTime() + source.dueDate.getTime() - source.date.getTime()) : null,
+        periodFrom: shiftPeriod(source.periodFrom), periodTo: shiftPeriod(source.periodTo),
+        buyerName: source.buyerName, buyerAddress: source.buyerAddress, buyerGstin: source.buyerGstin,
+        buyerPan: source.buyerPan, placeOfSupply: source.placeOfSupply, referenceNo: source.referenceNo,
+        referenceDate: source.referenceDate, poRefNo: source.poRefNo, buyerOrderDate: source.buyerOrderDate,
+        destination: source.destination, tenderNo: source.tenderNo, dispatchThrough: source.dispatchThrough,
+        paymentTerms: source.paymentTerms, termsOfDelivery: source.termsOfDelivery, remarks: source.remarks,
+        gstType: source.gstType, taxableValue: source.taxableValue, taxAmount: source.taxAmount,
+        grandTotal: source.grandTotal, siteId: source.siteId, clientId: source.clientId,
+        subcontractorId: source.subcontractorId, tenderId: source.tenderId, bankAccountId: source.bankAccountId,
+        includeSignature: source.includeSignature, signatureAssetId: source.signatureAssetId,
+        items: { create: source.items.map(({ id, invoiceId, ...item }) => item) },
+      },
+      select: { id: true },
+    });
+    await tx.auditLog.create({ data: { id: auditId, action: "INVOICE_REPEATED", entityType: "Invoice",
+      entityId: invoice.id, userId: user.id, metadata: { sourceId, invoiceNo } } });
+    return invoice;
+  });
+  if (!result) return fail("Could not repeat this invoice. For linked monthly invoices, use the billing template.");
+  revalidatePath("/invoices");
+  revalidatePath("/billing");
+  return ok(result);
+}

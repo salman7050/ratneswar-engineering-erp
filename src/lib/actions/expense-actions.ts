@@ -9,7 +9,7 @@ const expenseSchema = z.object({
   siteId: z.string().optional().nullable(),
   businessUnit: z.string().trim().min(1).default("Ratneswar Engineering"),
   transactionType: z.enum(["EXPENSE", "VENDOR_PAYMENT", "PO_PAYMENT", "ADVANCE", "CASH_EXPENSE", "SALARY", "CASH_LABOUR", "INTERNAL_TRANSFER", "REFUND_RECOVERY"]).default("EXPENSE"),
-  category: z.enum(["MATERIAL", "LABOUR", "FUEL", "TRANSPORT", "EQUIPMENT", "MISC"]),
+  category: z.enum(["MATERIAL", "LABOUR", "FUEL", "TRANSPORT", "EQUIPMENT", "MISC", "FOOD", "SITE_TRANSPORT", "OFFICE", "MARKETING"]),
   description: z.string().trim().min(2).max(500),
   amount: z.coerce.number().positive(),
   date: z.coerce.date(),
@@ -85,8 +85,9 @@ export async function setExpenseApproval(id: string, approved: boolean) {
 export async function deleteExpense(id: string) {
   const { user, error } = await authorize("expenses", "delete");
   if (!user) return error;
-  const current = await prisma.expense.findUnique({ where: { id }, select: { siteId: true } });
+  const current = await prisma.expense.findUnique({ where: { id }, select: { siteId: true, source: true } });
   if (!current) return fail("Expense/payment not found.");
+  if (current.source === "EMPLOYEE_LINK") return fail("Employee claims are linked to the passbook and cannot be deleted from the ledger.");
   await prisma.expense.delete({ where: { id } });
   await prisma.auditLog.create({ data: { action: "EXPENSE_DELETED", entityType: "Expense", entityId: id, userId: user.id } });
   refreshExpenseViews(current.siteId);
