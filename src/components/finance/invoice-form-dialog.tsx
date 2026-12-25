@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
-import { createInvoice, updateInvoice } from "@/lib/actions/invoice-actions";
+import { changeInvoiceSerial, createInvoice, updateInvoice } from "@/lib/actions/invoice-actions";
 import { useAction } from "@/hooks/use-action";
 import type { InvoiceDefaults, InvoiceDetail } from "@/lib/queries/invoices";
 
@@ -391,4 +391,26 @@ export function InvoiceFormDialog({
       </form>
     </DialogContent>
   </Dialog>;
+}
+
+export function InvoiceNumberEditor({ id, previous }: { id: string; previous: string }) {
+  const [editing, setEditing] = React.useState(false);
+  const [serial, setSerial] = React.useState("");
+  const router = useRouter();
+  const save = useAction(changeInvoiceSerial, { successMessage: "Invoice number updated", onSuccess: () => {
+    setEditing(false);
+    router.refresh();
+  } });
+  if (!editing) return <Button variant="outline" size="sm" onClick={() => {
+    setSerial(previous.split("/").pop() || "");
+    setEditing(true);
+  }}>Edit number</Button>;
+  return <form className="flex items-center gap-2" onSubmit={e => {
+    e.preventDefault();
+    save.run({ id, previous, serial: Number(serial) });
+  }}>
+    <Input type="number" aria-label="Invoice serial" required min={1} max={9999999} className="w-28" value={serial} onChange={e => setSerial(e.target.value)} />
+    <Button size="sm" type="submit" loading={save.loading}>Save number</Button>
+    <Button size="sm" type="button" variant="outline" onClick={() => setEditing(false)}>Cancel</Button>
+  </form>;
 }

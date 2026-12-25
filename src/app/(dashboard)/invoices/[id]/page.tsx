@@ -10,7 +10,7 @@ import { getSites } from "@/lib/queries/sites";
 import { getBankAccounts, getSignatureAssets } from "@/lib/queries/finance-settings";
 import { getCompanySettings } from "@/lib/queries/finance-settings";
 import { getEntityHistory } from "@/lib/queries/history";
-import { InvoiceFormDialog } from "@/components/finance/invoice-form-dialog";
+import { InvoiceFormDialog, InvoiceNumberEditor } from "@/components/finance/invoice-form-dialog";
 import { OfficialInvoicePrint } from "@/components/finance/official-invoice-print";
 import { PrintButton, EmailShareButton, WhatsAppShareButton } from "@/components/finance/share-buttons";
 import { PaymentPanel } from "@/components/finance/payment-panel";
@@ -56,6 +56,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
             canDelete={!invoice.payments.length && can(user.role, "invoices", "delete")} />}
           {can(user.role, "invoices", "create") && !invoice.billingContractId && <RepeatInvoiceDialog invoiceId={invoice.id} buyer={invoice.buyerName} />}
           {can(user.role, "billing", "create") && invoice.billingContractId && <Button asChild><Link href={"/billing?template=" + encodeURIComponent(invoice.billingContractId)}>Repeat invoice</Link></Button>}
+          <InvoiceNumberEditor id={invoice.id} previous={invoice.invoiceNo} />
           <InvoiceFormDialog invoice={invoice} suggestedNo={suggestedNo} sites={sites} bankAccounts={bankAccounts} clients={masters.clients} subcontractors={masters.subcontractors} signatures={signatures} />
           {can(user.role, "billing", "create") && !invoice.billingContractId && <Button asChild variant="outline"><Link href={"/billing?fromInvoice=" + encodeURIComponent(invoice.id)}>Save as billing template</Link></Button>}
           <PrintButton filename={`Invoice_${invoice.invoiceNo.replace(/[^A-Za-z0-9_-]+/g, "_")}_${invoice.buyerName.replace(/[^A-Za-z0-9_-]+/g, "_")}.pdf`} />

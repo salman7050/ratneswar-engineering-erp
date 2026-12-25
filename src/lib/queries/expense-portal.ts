@@ -11,7 +11,7 @@ function iso(value: Date | null | undefined) {
 }
 
 export async function getExpensePortalAdminData() {
-  const [members, submissions, passbookEntries, employees] = await Promise.all([
+  const [members, submissions, passbookEntries, employees, sites] = await Promise.all([
     prisma.expenseMember.findMany({
       orderBy: [{ isActive: "desc" }, { name: "asc" }],
       include: { _count: { select: { submissions: true, passbookEntries: true } } },
@@ -34,15 +34,16 @@ export async function getExpensePortalAdminData() {
         createdBy: { select: { name: true } },
       },
     }),
-    prisma.employee.findMany({ where: { isActive: true }, select: { employeeCode: true, name: true, phone: true, designation: true }, orderBy: { name: "asc" } }),
+    prisma.employee.findMany({ where: { isActive: true }, select: { siteId: true, employeeCode: true, name: true, phone: true, designation: true }, orderBy: { name: "asc" } }),
+    prisma.site.findMany({ where: { status: "ACTIVE" }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
 
   return {
-    employees,
+    employees, sites,
     members: members.map((m) => ({
       id: m.id,
       name: m.name,
-      employeeCode: m.employeeCode,
+      employeeCode: m.employeeCode, allSites: m.allSites, siteIds: m.siteIds,
       phone: m.phone,
       roleLabel: m.roleLabel,
       businessUnit: m.businessUnit,
@@ -109,7 +110,7 @@ export async function getPublicExpensePortal(token: string) {
     select: {
       id: true,
       name: true,
-      employeeCode: true,
+      employeeCode: true, allSites: true, siteIds: true,
       phone: true,
       roleLabel: true,
       businessUnit: true,
@@ -124,7 +125,7 @@ export async function getPublicExpensePortal(token: string) {
 
   const [sites, passbook, pendingCount] = await Promise.all([
     prisma.site.findMany({
-      where: { status: "ACTIVE" },
+      where: { status: "ACTIVE", id: member.allSites ? undefined : { in: member.siteIds } },
       orderBy: { name: "asc" },
       select: { id: true, name: true, location: true, siteCode: true },
     }),

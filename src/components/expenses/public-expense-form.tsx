@@ -36,11 +36,11 @@ type Line = {
   receipt: File | null;
 };
 
-function freshLine(): Line {
+function freshLine(sites: Site[]): Line {
   return {
     id: crypto.randomUUID(),
     date: new Date().toISOString().slice(0, 10),
-    siteId: "",
+    siteId: sites.length === 1 ? sites[0]!.id : "",
     siteName: "",
     category: "FOOD",
     description: "",
@@ -67,7 +67,7 @@ export function PublicExpenseForm({
   sites: Site[];
   summary: Summary;
 }) {
-  const [lines, setLines] = React.useState<Line[]>(() => [freshLine()]);
+  const [lines, setLines] = React.useState<Line[]>(() => [freshLine(sites)]);
   const [note, setNote] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [done, setDone] = React.useState<{ id: string; message: string } | null>(null);
@@ -80,7 +80,7 @@ export function PublicExpenseForm({
   }
 
   function addLine() {
-    setLines((current) => current.length < 30 ? [...current, freshLine()] : current);
+    setLines((current) => current.length < 30 ? [...current, freshLine(sites)] : current);
   }
 
   function removeLine(id: string) {
@@ -92,11 +92,11 @@ export function PublicExpenseForm({
     setDone(null);
     for (const line of lines) {
       if (!line.date || !line.description.trim() || !(Number(line.amount) > 0)) {
-        setError("Har expense line me date, description aur valid amount required hai.");
+        setError("Enter a date, description and valid amount for every expense.");
         return;
       }
-      if (!line.siteId && !line.siteName.trim()) {
-        setError("Har expense line me site/project select ya name enter karo.");
+      if (!line.siteId) {
+        setError("Select an assigned site for every expense.");
         return;
       }
     }
@@ -130,7 +130,7 @@ export function PublicExpenseForm({
       if (!response.ok) throw new Error(body.error || "Could not submit expenses.");
 
       setDone({ id: body.submissionId, message: body.message });
-      setLines([freshLine()]);
+      setLines([freshLine(sites)]);
       setNote("");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (e) {
@@ -148,7 +148,7 @@ export function PublicExpenseForm({
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">Ratneswar Engineering</p>
               <h1 className="mt-1 text-2xl font-bold md:text-3xl">Expense Submission</h1>
-              <p className="mt-2 text-sm text-slate-500">Apne site/office expenses add karo. Submit hone ke baad Admin verification pending rahega.</p>
+              <p className="mt-2 text-sm text-slate-500">Submit your expenses for administrator review.</p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
               <p className="font-semibold">{member.name}</p>
@@ -178,6 +178,7 @@ export function PublicExpenseForm({
           <div className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Pending Submissions</p><p className="mt-1 text-lg font-bold">{summary.pendingCount}</p></div>
         </section>
 
+        {!sites.length && <p role="alert">No sites assigned. Contact your administrator.</p>}
         {done && (
           <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
@@ -190,16 +191,24 @@ export function PublicExpenseForm({
           {lines.map((line, index) => (
             <div key={line.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
               <div className="mb-4 flex items-center justify-between">
-                <div><p className="text-sm font-bold">Expense #{index + 1}</p><p className="text-xs text-slate-400">Ek expense = ek passbook line after approval</p></div>
+                <div><p className="text-sm font-bold">Expense #{index + 1}</p><p className="text-xs text-slate-400">Each approved expense appears separately in your passbook.</p></div>
                 <button type="button" onClick={() => removeLine(line.id)} disabled={lines.length === 1} className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-30" aria-label="Remove expense"><Trash2 className="h-4 w-4" /></button>
               </div>
 
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                 <label className="space-y-1.5 text-sm"><span className="font-medium">Date *</span><input type="date" value={line.date} onChange={(e) => update(line.id, { date: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-slate-500" /></label>
-                <label className="space-y-1.5 text-sm lg:col-span-2"><span className="font-medium">Site / Project *</span><select value={line.siteId} onChange={(e) => update(line.id, { siteId: e.target.value, siteName: "" })} className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none"><option value="">Other / General office (not site-linked)</option>{sites.map((site) => <option key={site.id} value={site.id}>{site.siteCode ? `${site.siteCode} · ` : ""}{site.name} — {site.location}</option>)}</select>{!line.siteId && <input value={line.siteName} onChange={(e) => update(line.id, { siteName: e.target.value })} placeholder="General office / other expense context" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none" />}</label>
+                <label className="space-y-1.5 text-sm lg:col-span-2"><span className="font-medium">Site / Project *</span><select value={line.siteId} onChange={(e) => update(line.id, { siteId: e.target.value, siteName: "" })} className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none"><option value="">Select assigned site</option>{sites.map((site) => <option key={site.id} value={site.id}>{site.siteCode ? `${site.siteCode} · ` : ""}{site.name} — {site.location}</option>)}</select></label>
                 <label className="space-y-1.5 text-sm"><span className="font-medium">Category *</span><select value={line.category} onChange={(e) => update(line.id, { category: e.target.value as Line["category"] })} className="w-full rounded-lg border border-slate-300 px-3 py-2.5">{CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
 
-                <label className="space-y-1.5 text-sm md:col-span-2 lg:col-span-2"><span className="font-medium">Description *</span><input value={line.description} onChange={(e) => update(line.id, { description: e.target.value })} placeholder="Example: Rapar site lunch / local labour / vehicle diesel" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none" /></label>
+                <label className="space-y-1.5 text-sm md:col-span-2 lg:col-span-2"><span className="font-medium">Description *</span><textarea rows={3} maxLength={500} value={line.description} onChange={e => update(line.id, { description: e.target.value })} placeholder="Vehicle fuel or site supplies" className="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                  <button type="button" className="text-sm font-medium text-blue-800" onClick={e => {
+                    const field = e.currentTarget.previousElementSibling as HTMLTextAreaElement;
+                    field.focus();
+                    if (field.value.length < 500) {
+                      field.setRangeText("\n", field.value.length, field.value.length, "end");
+                      update(line.id, { description: field.value });
+                    }
+                  }}>+ Add description line</button></label>
                 <label className="space-y-1.5 text-sm"><span className="font-medium">Amount (₹) *</span><input inputMode="decimal" value={line.amount} onChange={(e) => update(line.id, { amount: e.target.value.replace(/[^0-9.]/g, "") })} placeholder="0.00" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-right font-semibold outline-none" /></label>
                 <label className="space-y-1.5 text-sm"><span className="font-medium">Payment Mode *</span><select value={line.paymentMode} onChange={(e) => update(line.id, { paymentMode: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2.5">{PAYMENT_MODES.map((mode) => <option key={mode}>{mode}</option>)}</select></label>
 
@@ -207,7 +216,7 @@ export function PublicExpenseForm({
                 <label className="space-y-1.5 text-sm md:col-span-2"><span className="font-medium">Receipt / Bill (optional)</span><div className="flex min-h-11 items-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-2"><FileUp className="h-4 w-4 text-slate-400" /><input type="file" accept=".pdf,image/jpeg,image/png,image/webp" onChange={(e) => update(line.id, { receipt: e.target.files?.[0] || null })} className="min-w-0 flex-1 text-xs" /></div></label>
               </div>
 
-              <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={line.reimbursementRequested} onChange={(e) => update(line.id, { reimbursementRequested: e.target.checked })} className="h-4 w-4" /><span>Ye amount mujhe reimburse karna hai</span></label>
+              <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={line.reimbursementRequested} onChange={(e) => update(line.id, { reimbursementRequested: e.target.checked })} className="h-4 w-4" /><span>Request reimbursement</span></label>
             </div>
           ))}
         </section>
@@ -215,10 +224,10 @@ export function PublicExpenseForm({
         <button type="button" onClick={addLine} className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-400 bg-white px-4 py-3 text-sm font-semibold hover:bg-slate-50"><Plus className="h-4 w-4" /> Add Another Expense</button>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
-          <label className="space-y-1.5 text-sm"><span className="font-medium">Submission Note (optional)</span><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="Admin ke liye koi note..." className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none" /></label>
+          <label className="space-y-1.5 text-sm"><span className="font-medium">Submission Note (optional)</span><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="Optional message for the administrator" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none" /></label>
           <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
             <div><p className="text-xs uppercase tracking-wide text-slate-400">Submission Total</p><p className="text-2xl font-bold">{money(total)}</p></div>
-            <button type="button" onClick={submit} disabled={saving} className="rounded-xl bg-slate-900 px-6 py-3 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50">{saving ? "Submitting..." : "Submit Expenses"}</button>
+            <button type="button" onClick={submit} disabled={saving || !sites.length} className="rounded-xl bg-slate-900 px-6 py-3 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50">{saving ? "Submitting..." : "Submit Expenses"}</button>
           </div>
         </section>
 

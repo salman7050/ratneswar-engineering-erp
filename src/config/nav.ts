@@ -15,6 +15,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Salary Records", href: "/salary", module: "salary", icon: "FileSpreadsheet", roles: [...CORE_ROLES] },
   { label: "Receivables & Payables", href: "/billing", module: "billing", icon: "Landmark", roles: [...CORE_ROLES] },
   { label: "Reports", href: "/analytics", module: "reports", icon: "BarChart3", roles: [...CORE_ROLES] },
+  { label: "Our Work", href: "/our-work", module: "documents", icon: "FolderOpen", roles: [...CORE_ROLES] },
   { label: "Documents", href: "/documents", module: "documents", icon: "FolderOpen", roles: [...CORE_ROLES] },
 ];
 

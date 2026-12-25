@@ -767,6 +767,8 @@ enum MemberPassbookEntryType {
 }
 
 model ExpenseMember {
+  allSites Boolean @default(false)
+  siteIds String[] @default([])
   employeeCode String? @unique
   id           String   @id @default(cuid())
   name         String
@@ -2011,4 +2013,14 @@ model EndOfDayReport {
 
   @@unique([userId, date])
   @@map("eod_reports")
+}
+
+model ProjectHighlight {
+  reference String @id
+  client String
+  work String
+  scope String
+  awarded DateTime @db.Date
+
+  @@map("project_highlights")
 }

@@ -9,7 +9,23 @@ function makeToken() {
   return `${crypto.randomUUID().replaceAll("-", "")}${crypto.randomUUID().replaceAll("-", "")}`;
 }
 
-const memberSchema = z.object({
+const accessSchema = z.object({
+  allSites: z.boolean(),
+  siteIds: z.array(z.string().min(1)).max(500),
+});
+
+export async function saveSiteAccess(input: z.infer<typeof accessSchema> & { id: string }) {
+  const { user, error } = await authorize("expenses", "edit");
+  if (!user) return error;
+  const parsed = accessSchema.extend({ id: z.string().min(1) }).safeParse(input);
+  if (!parsed.success) return zodError(parsed.error);
+  const { id, allSites, siteIds } = parsed.data;
+  await prisma.expenseMember.update({ where: { id }, data: { allSites, siteIds: allSites ? [] : siteIds } });
+  revalidatePath("/expenses");
+  return ok({ id });
+}
+
+const memberSchema = accessSchema.extend({
   employeeCode: z.string().trim().min(1).max(80).transform(v => v.toUpperCase()),
   name: z.string().trim().min(2).max(120),
   phone: z.string().trim().max(30).optional().nullable(),
@@ -36,6 +52,7 @@ export async function createExpenseMember(input: z.infer<typeof memberSchema>) {
       roleLabel: employee?.designation ?? parsed.data.roleLabel,
       businessUnit: parsed.data.businessUnit,
       area: parsed.data.area || null,
+      allSites: parsed.data.allSites, siteIds: parsed.data.allSites ? [] : parsed.data.siteIds,
       token: makeToken(),
       createdById: user.id,
     },

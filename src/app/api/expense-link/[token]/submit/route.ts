@@ -27,7 +27,7 @@ export async function POST(request: Request, context: { params: Promise<{ token:
   try {
     const { token } = await context.params;
     if (!/^[a-f0-9]{64}$/.test(token)) return respond("Expense link unavailable.", 404);
-    const member = await prisma.expenseMember.findFirst({ where: { token, isActive: true }, select: { id: true } });
+    const member = await prisma.expenseMember.findFirst({ where: { token, isActive: true }, select: { id: true, allSites: true, siteIds: true } });
     if (!member) return respond("This expense link is invalid or revoked.", 404);
     if (Number(request.headers.get("content-length") || 0) > MAX_BATCH + 1024 * 1024) return respond("Total receipts must be 25 MB or smaller.", 413);
     const form = await request.formData();
@@ -38,6 +38,9 @@ export async function POST(request: Request, context: { params: Promise<{ token:
     const parsed = payloadSchema.safeParse(decoded);
     if (!parsed.success) return respond(parsed.error.issues[0]?.message || "Check expense details.", 400);
     const ids = [...new Set(parsed.data.items.flatMap(i => i.siteId ? [i.siteId] : []))];
+    if (parsed.data.items.some(item => !item.siteId || (!member.allSites && !member.siteIds.includes(item.siteId)))) {
+      return respond("Select an assigned site.", 403);
+    }
     const sites = await prisma.site.findMany({ where: { id: { in: ids }, status: "ACTIVE" }, select: { id: true, name: true } });
     if (sites.length !== ids.length) return respond("Selected site is no longer active. Reload and select again.", 400);
     const siteMap = new Map(sites.map(s => [s.id, s.name]));
@@ -66,7 +69,7 @@ export async function POST(request: Request, context: { params: Promise<{ token:
     }
     // Atomic nested create: no empty/partially saved submission. Recheck revocation.
     const submission = await prisma.$transaction(async tx => {
-      const active = await tx.expenseMember.findFirst({ where: { id: member.id, token, isActive: true }, select: { id: true } });
+      const active = await tx.expenseMember.findFirst({ where: { id: member.id, token, isActive: true, OR: [{ allSites: true }, { siteIds: { hasEvery: ids } }] }, select: { id: true } });
       if (!active) return null;
       return tx.expenseSubmission.create({ data: { memberId: member.id, note: parsed.data.note, items: { create: items } }, select: { id: true } });
     });
