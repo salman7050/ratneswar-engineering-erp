@@ -2,13 +2,13 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Trash2, MapPin, Clock, MessageSquare, Paperclip } from "lucide-react";
+import { Trash2, MapPin, MessageSquare, Paperclip } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { updateTaskStatus, deleteTask } from "@/lib/actions/command-center-actions";
 import { useAction } from "@/hooks/use-action";
-import { PRIORITY_META, CATEGORY_LABELS, TASK_STATUS_META, formatDueLabel } from "./utils";
+import { TASK_STATUS_META, formatDueLabel } from "./utils";
 import type { TaskRowData } from "./types";
 import { cn } from "@/lib/utils";
 
@@ -17,7 +17,6 @@ const STATUSES = ["PENDING", "IN_PROGRESS", "WAITING", "COMPLETED", "CANCELLED"]
 export function TaskRow({ task, tone = "default" }: { task: TaskRowData; tone?: "default" | "overdue" }) {
   const router = useRouter();
   const isDone = task.status === "COMPLETED";
-  const priority = PRIORITY_META[task.priority] ?? { label: "Medium", dot: "bg-info", text: "text-info" };
 
   const { run: runStatus, loading: statusLoading } = useAction(updateTaskStatus, {
     onSuccess: () => router.refresh(),
@@ -50,21 +49,15 @@ export function TaskRow({ task, tone = "default" }: { task: TaskRowData; tone?: 
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
           <p className={cn("truncate text-sm font-medium leading-snug", isDone && "line-through")}>{task.title}</p>
-          <span className={cn("mt-0.5 h-2 w-2 shrink-0 rounded-full", priority.dot)} title={`${priority.label} priority`} />
         </div>
 
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-          {tone === "overdue" ? (
+          {tone === "overdue" && (
             <span className="font-semibold text-destructive">{formatDueLabel(task.dueDate)}</span>
-          ) : (
-            task.dueTime && (
-              <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {task.dueTime}</span>
-            )
           )}
           {task.site && (
             <span className="flex items-center gap-1"><MapPin className="h-3 w-3" /> {task.site.name}</span>
           )}
-          <span>{CATEGORY_LABELS[task.category] ?? task.category}</span>
           {task._count.comments > 0 && (
             <span className="flex items-center gap-1"><MessageSquare className="h-3 w-3" /> {task._count.comments}</span>
           )}

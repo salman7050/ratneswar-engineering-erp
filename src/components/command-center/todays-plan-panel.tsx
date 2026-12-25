@@ -9,9 +9,6 @@ import type { TaskRowData } from "./types";
 
 export function TodaysPlanPanel({
   tasks,
-  sites,
-  team,
-  todayIso,
 }: {
   tasks: TaskRowData[];
   sites: { id: string; name: string }[];
@@ -24,7 +21,7 @@ export function TodaysPlanPanel({
     <MissionPanel
       title="Today's Plan"
       tint="gold"
-      action={<TaskFormDialog sites={sites} team={team} defaultDueDate={todayIso} />}
+      action={<TaskFormDialog />}
     >
       {tasks.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-8 text-center">
