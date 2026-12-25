@@ -6,10 +6,15 @@ import { Button } from "@/components/ui/button";
 import { TaskFormDialog } from "@/components/command-center/task-form-dialog";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { updateTaskStatus } from "@/lib/actions/command-center-actions";
+import { useRouter } from "next/navigation";
+import { workLabel } from "@/lib/work-sharing";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 
 type TodoTask = {
+  notes: string | null;
+  assignedTo: { name: string };
+  createdBy: { name: string };
   id: string;
   title: string;
   status: "PENDING" | "IN_PROGRESS" | "WAITING" | "COMPLETED" | "CANCELLED";
@@ -26,6 +31,7 @@ function isOpen(task: TodoTask) {
 }
 
 export function TodoDrawer({ collapsed = false, mobile = false }: { collapsed?: boolean; mobile?: boolean }) {
+  const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [payload, setPayload] = React.useState<TodoPayload | null>(null);
   const [loading, setLoading] = React.useState(false);
@@ -56,6 +62,7 @@ export function TodoDrawer({ collapsed = false, mobile = false }: { collapsed?: 
     const result = await updateTaskStatus({ id: task.id, status: task.status === "COMPLETED" ? "PENDING" : "COMPLETED" });
     if (!result.ok) return toast.error("To Do", result.error);
     await load();
+    router.refresh();
   }
 
   return (
@@ -105,7 +112,7 @@ export function TodoDrawer({ collapsed = false, mobile = false }: { collapsed?: 
                         <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-full border", task.status === "COMPLETED" && "bg-emerald-600 text-white")}>
                           {task.status === "COMPLETED" && <Check className="h-3 w-3" />}
                         </span>
-                        <span className={cn("min-w-0 break-words", task.status === "COMPLETED" && "line-through")}>{task.title}</span>
+                        <span className={cn("min-w-0 break-words", task.status === "COMPLETED" && "line-through")}>{task.title}{workLabel(task) && <span className="block text-xs text-blue-700">{workLabel(task)}</span>}</span>
                       </button>
                     ))}
                   </div>

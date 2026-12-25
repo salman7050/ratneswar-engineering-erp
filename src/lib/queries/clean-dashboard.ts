@@ -1,4 +1,5 @@
 import "server-only";
+import { participantFilter } from "@/lib/work-sharing";
 import { prisma } from "@/lib/prisma";
 import type { AppUser } from "@/types";
 import { withDatabaseRetry } from "@/lib/db-retry";
@@ -45,8 +46,8 @@ export async function getCleanDashboardData(user: AppUser) {
   const todayTasks = await safeDashboardQuery(
     "dashboard-today-tasks",
     () => prisma.task.findMany({
-      where: { assignedToId: user.id, dueDate: { gte: start, lt: end } },
-      include: { site: { select: { id: true, name: true } }, _count: { select: { comments: true } } },
+      where: { AND: participantFilter(user.id), dueDate: { gte: start, lt: end } },
+      include: { createdBy: { select: { name: true } }, assignedTo: { select: { name: true } }, site: { select: { id: true, name: true } }, _count: { select: { comments: true } } },
       orderBy: [{ status: "asc" }, { dueTime: "asc" }, { priority: "desc" }],
     }),
     []
@@ -56,11 +57,11 @@ export async function getCleanDashboardData(user: AppUser) {
     "dashboard-pending-tasks",
     () => prisma.task.findMany({
       where: {
-        assignedToId: user.id,
+        AND: participantFilter(user.id),
         status: { in: [...OPEN] },
         OR: [{ dueDate: { lt: start } }, { dueDate: null }],
       },
-      include: { site: { select: { id: true, name: true } }, _count: { select: { comments: true } } },
+      include: { createdBy: { select: { name: true } }, assignedTo: { select: { name: true } }, site: { select: { id: true, name: true } }, _count: { select: { comments: true } } },
       orderBy: [{ dueDate: "asc" }, { priority: "desc" }],
       take: 12,
     }),

@@ -1,4 +1,6 @@
 export interface TaskRowData {
+  assignedTo?: { name: string };
+  createdBy?: { name: string };
   id: string;
   title: string;
   description: string | null;

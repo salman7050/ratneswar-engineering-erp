@@ -29,6 +29,20 @@ function datePart(date: Date | string) { const d = new Date(date); return `${Str
 
 type POCompany = CompanyInfo & { poContactName?: string | null; poContactEmail?: string | null; poContactPhone?: string | null };
 
+function PaperPreview({ children }: { children: React.ReactNode }) {
+  const frame = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const node = frame.current;
+    if (!node) return;
+    const fit = () => node.style.setProperty("--po-scale", String(Math.min(1, Math.max(0.3, node.clientWidth / 794))));
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return <div className="min-w-0 overflow-x-auto" ref={frame}>{children}</div>;
+}
+
 export function PODetailView({ po, company, userRole }: { po: PurchaseOrderDetail; company: POCompany; userRole: string }) {
   const router = useRouter();
   const statusMeta = PO_STATUS_META[po.status] ?? { label: po.status, tone: "neutral" as const, dot: "bg-muted-foreground" };
@@ -61,7 +75,7 @@ export function PODetailView({ po, company, userRole }: { po: PurchaseOrderDetai
     {(po.status === "PENDING_APPROVAL" || po.approvals.length > 0) && <div className="no-print"><POApprovalChain poId={po.id} status={po.status} approvalStage={po.approvalStage} approvals={po.approvals as any} userRole={userRole} canAct /></div>}
 
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_330px]">
-      <div className="overflow-x-auto"><POPrintView po={po} company={company} /></div>
+      <PaperPreview><POPrintView po={po} company={company} /></PaperPreview>
       <div className="no-print flex flex-col gap-4">
         <Card className="border-slate-200 p-4"><p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Commercial Summary</p><div className="grid grid-cols-2 gap-3"><Info label="Grand Total" value={formatINR(po.grandTotal)} /><Info label="GST" value={po.gstType === "SGST_CGST" ? "CGST + SGST" : "IGST"} /><Info label="Advance" value={po.advancePercent ? `${po.advancePercent}%` : null} /><Info label="Credit Days" value={po.creditDays} /><Info label="Payment" value={po.paymentMethod} /><Info label="Site" value={po.site?.name} /></div></Card>
         <Card className="border-slate-200 p-4"><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">PDF Output</p><p className="break-all font-mono text-xs text-slate-700">{pdfFilename}</p><p className="mt-2 text-[11px] text-slate-400">A4 portrait layout is locked for Print / Save as PDF. Table header repeats automatically when a long PO flows to another page.</p></Card>

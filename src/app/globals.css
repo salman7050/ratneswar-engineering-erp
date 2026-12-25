@@ -430,14 +430,23 @@
 
 /* ═════════════ Final V7 Purchase Order — clean A4 letterpad ═════════════ */
 .ratneswar-po-wrap{display:flex;justify-content:center;width:100%;font-family:Arial,Helvetica,sans-serif;color:#16191f}
-.ratneswar-po-page{box-sizing:border-box;width:210mm;max-width:100%;overflow-wrap:anywhere;min-height:297mm;background:#fff;padding:7mm 7.5mm 6mm;box-shadow:0 14px 42px rgba(15,23,42,.13);font-size:9.2px;line-height:1.38;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.ratneswar-po-page{box-sizing:border-box;width:210mm;max-width:100%;overflow-wrap:anywhere;min-height:297mm;background:#fff;padding:32mm 7.5mm 6mm;box-shadow:0 14px 42px rgba(15,23,42,.13);font-size:9.2px;line-height:1.38;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .rpo-letterhead{display:grid;grid-template-columns:1.08fr .92fr;gap:8mm;min-height:34mm;border-bottom:.7mm solid #0d4e8a;padding:0 2mm 3mm}.rpo-brand{display:flex;flex-direction:column;justify-content:flex-start}.rpo-wordmark{width:78mm;height:21mm;object-fit:contain;object-position:left top}.rpo-brand p{margin:1.5mm 0 0 3mm;font-size:7.4px;font-weight:700;letter-spacing:.35px;color:#172554}.rpo-company-contact{border-left:.25mm solid #94a3b8;padding-left:6mm;font-size:8.3px;line-height:1.55;color:#263142}.rpo-company-contact p{margin:0 0 .7mm}.rpo-title{margin:4mm 0 3.5mm;text-align:center;font-size:17px;line-height:1;font-weight:800;letter-spacing:.2px;text-decoration:underline;text-underline-offset:2mm;text-decoration-thickness:.35mm;color:#111827}
 .rpo-party-meta{display:grid;grid-template-columns:1fr 1fr;border:.3mm solid #64748b}.rpo-vendor-box,.rpo-meta-box{min-height:44mm;padding:3mm 4mm}.rpo-vendor-box{border-right:.3mm solid #94a3b8;white-space:pre-line}.rpo-vendor-box p{margin:0 0 1.2mm}.rpo-label{font-size:8.5px;font-weight:700}.rpo-vendor-name{font-size:10.2px;font-weight:800;color:#111827}.rpo-meta-box{display:flex;flex-direction:column;gap:1.05mm}.rpo-meta-box>div{display:grid;grid-template-columns:31mm 1fr;gap:2mm}.rpo-meta-box>div b{font-size:8.7px}.rpo-meta-box>div b:after{content:":";float:right;margin-right:2mm}.rpo-meta-box>div span{font-size:8.8px;overflow-wrap:anywhere}
 .rpo-reference-block{margin:3.2mm 1mm 2.6mm}.rpo-reference-block p{display:grid;grid-template-columns:15mm 3mm 1fr;margin:0 0 1.1mm}.rpo-reference-block b{font-weight:800}.rpo-opening{margin:0 1mm 2.8mm;font-size:8.8px;line-height:1.5}
 .rpo-items{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8.5px}.rpo-items thead{display:table-header-group}.rpo-items tr{break-inside:avoid;page-break-inside:avoid}.rpo-items th,.rpo-items td{border:.25mm solid #64748b;padding:2mm 1.4mm;vertical-align:top}.rpo-items th{background:#f8fafc;text-align:center;font-weight:800;color:#1e293b}.rpo-items tbody td{min-height:10mm}.rpo-sl{width:9mm}.rpo-hsn{width:21mm}.rpo-qty{width:12mm}.rpo-uom{width:14mm}.rpo-rate{width:24mm}.rpo-amount{width:27mm}.rpo-desc{white-space:pre-line}.rpo-center{text-align:center;vertical-align:middle!important}.rpo-right{text-align:right;vertical-align:middle!important;font-variant-numeric:tabular-nums}
-.rpo-total-grid{display:grid;grid-template-columns:1fr 82mm;border:.25mm solid #64748b;border-top:0;break-inside:avoid;page-break-inside:avoid}.rpo-words{padding:3mm;display:flex;gap:2mm;align-items:flex-start}.rpo-words b{white-space:nowrap}.rpo-words span{font-weight:600}.rpo-totals{width:100%;border-collapse:collapse}.rpo-totals td{border-left:.25mm solid #94a3b8;border-bottom:.2mm solid #cbd5e1;padding:1.45mm 2mm}.rpo-totals td:last-child{text-align:right;font-variant-numeric:tabular-nums}.rpo-totals tr:last-child td{border-bottom:0}.rpo-grand td{font-weight:900;background:#f8fafc;font-size:9px;color:#111827}
+.rpo-total-grid{display:grid;grid-template-columns:1fr 82mm;border:.25mm solid #64748b;border-top:0;break-inside:avoid;page-break-inside:avoid}.rpo-words{padding:3mm;display:flex;gap:2mm;align-items:flex-start}.rpo-words b{white-space:nowrap}.rpo-words span{font-weight:600}.rpo-totals{font-size:9px;width:100%;border-collapse:collapse}.rpo-totals td{border-left:.25mm solid #94a3b8;border-bottom:.2mm solid #cbd5e1;padding:1.45mm 2mm}.rpo-totals td:last-child{text-align:right;font-variant-numeric:tabular-nums}.rpo-totals tr:last-child td{border-bottom:0}.rpo-grand td{font-weight:900;background:#f8fafc;font-size:9px;color:#111827}
 .rpo-bottom-grid{display:grid;grid-template-columns:1.05fr .95fr;margin-top:4mm;border-top:.35mm solid #334155;break-inside:avoid;page-break-inside:avoid}.rpo-terms{padding:3mm 5mm 2mm 1mm;border-right:.25mm solid #cbd5e1;min-height:49mm}.rpo-section-title{margin:0 0 1.6mm;font-size:9px;font-weight:900;color:#172554}.rpo-terms ol{margin:0;padding-left:5mm}.rpo-terms li{margin:0 0 1.2mm}.rpo-terms p{margin:.8mm 0}.rpo-small-top{margin-top:3mm}.rpo-muted{color:#64748b}.rpo-delivery-sign{display:flex;flex-direction:column;justify-content:space-between;min-height:49mm;padding:3mm 1mm 1mm 6mm}.rpo-delivery-sign p{margin:0 0 1mm}.rpo-delivery-name{font-size:9.2px;font-weight:800}.rpo-signature{margin-top:4mm;text-align:left;font-weight:800}.rpo-signature>p{font-size:9px}.rpo-signature img{display:block;width:48mm;height:23mm;object-fit:contain;object-position:left center;margin:.5mm 0}.rpo-signature-space{height:16mm}.rpo-signature>div:last-child{width:48mm;border-top:.25mm solid #64748b;padding-top:1mm;text-align:center;font-size:8.5px}.rpo-footer{margin-top:3mm;border-top:.35mm solid #0d4e8a;padding-top:1.5mm;text-align:center;font-size:7.2px;font-weight:700;color:#0d4e8a}
-@media screen and (max-width:900px){.ratneswar-po-wrap{justify-content:flex-start;overflow:auto}.ratneswar-po-page{box-shadow:none}}
+/* Keep the original A4 proportions even beside the commercial summary. */
+@media screen {
+  .ratneswar-po-wrap { min-width: 210mm; zoom: var(--po-scale, 1); }
+  .ratneswar-po-page { flex: none; max-width: none; box-shadow: none; }
+}
+.rpo-meta-box > div { grid-template-columns: 30mm minmax(0,1fr); gap: 1mm; }
+.rpo-words { display: block; overflow-wrap: normal; }
+.rpo-words b { margin-right: 2mm; }
+.rpo-items th { overflow-wrap: normal; }
+.rpo-total-grid { grid-template-columns: 59% 41%; }
 @media print{
   @page purchase-order { size: A4 portrait; margin: 0; }
   html:has(.ratneswar-po-wrap),body:has(.ratneswar-po-wrap) {
@@ -445,7 +454,7 @@
   }
   #print-doc.ratneswar-po-wrap { display: block!important; page: purchase-order; }
   .ratneswar-po-page {
-    width: auto; min-height: 0; margin: 0; padding: 7mm 7.5mm 6mm;
+    width: auto; min-height: 0; margin: 0; padding: 32mm 7.5mm 6mm;
     box-shadow: none; box-decoration-break: clone; -webkit-box-decoration-break: clone;
   }
   .rpo-items thead{display:table-header-group!important}.rpo-items tr,.rpo-total-grid,.rpo-bottom-grid,.rpo-letterhead,.rpo-party-meta{break-inside:avoid!important;page-break-inside:avoid!important}
