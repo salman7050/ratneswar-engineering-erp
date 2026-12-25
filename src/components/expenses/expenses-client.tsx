@@ -1,5 +1,6 @@
 "use client";
 
+import { EntrySection } from "@/components/ui/entry-section";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -211,7 +212,7 @@ export function ExpensesClient({
       site: s.site ? (reportSites.get(s.site.id) || s.site.name) : s.label,
       type: s.type === "CASH_LABOUR" ? "Cash Labour" : "Salary Cost",
       category: "Labour",
-      payee: s.type === "CASH_LABOUR" ? "Rattilal Labour" : "",
+      payee: s.type === "CASH_LABOUR" ? "Ratilal Labour" : "",
       description: `${s.periodKey} — ${s.label}`,
       paymentMode: s.isCash ? "Cash" : "Salary Record",
       reference: s.periodKey,
@@ -265,7 +266,7 @@ export function ExpensesClient({
       ["PENDING EMPLOYEE CLAIMS (NOT COUNTED)", pendingAmount],
       [],
       ["CONTROL NOTE"],
-      ["Internal transfers are recorded for traceability but are not counted as company expenses. Salary is read from the final monthly salary archive; Rattilal cash labour remains a separate cash-labour cost and is not included in employee gross salary."],
+      ["Internal transfers are recorded for traceability but are not counted as company expenses. Salary is read from the final monthly salary archive; Ratilal cash labour remains a separate cash-labour cost and is not included in employee gross salary."],
     ];
     const wsSummary = XLSX.utils.aoa_to_sheet(summaryAoA);
     wsSummary["!cols"] = [{ wch: 38 }, { wch: 20 }, { wch: 20 }, { wch: 22 }, { wch: 18 }];
@@ -374,22 +375,25 @@ export function ExpensesClient({
             <DialogTrigger asChild><Button><Plus className="h-4 w-4" /> Record Expense / Payment</Button></DialogTrigger>
             <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
               <DialogHeader><DialogTitle>Record Expense / Payment</DialogTitle></DialogHeader>
-              <div className="grid gap-4 md:grid-cols-2">
+              <EntrySection title="Expense details" expanded>
                 <div className="space-y-1.5"><Label>Business Unit *</Label><Select value={form.businessUnit} onValueChange={(businessUnit) => setForm({ ...form, businessUnit })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{BUSINESS_UNITS.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select></div>
                 <div className="space-y-1.5"><Label>Site / Project</Label><Select value={form.siteId || "none"} onValueChange={(v) => setForm({ ...form, siteId: v === "none" ? "" : v })}><SelectTrigger><SelectValue placeholder="General / no site" /></SelectTrigger><SelectContent><SelectItem value="none">General / no site</SelectItem>{sites.map((site) => <SelectItem key={site.id} value={site.id}>{site.name}</SelectItem>)}</SelectContent></Select></div>
                 <div className="space-y-1.5"><Label>Transaction Type *</Label><Select value={form.transactionType} onValueChange={(transactionType) => setForm({ ...form, transactionType })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{TYPES.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select></div>
                 <div className="space-y-1.5"><Label>Category *</Label><Select value={form.category} onValueChange={(category) => setForm({ ...form, category: category as typeof form.category })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{CATEGORIES.map((category) => <SelectItem key={category} value={category}>{pretty(category)}</SelectItem>)}</SelectContent></Select></div>
+              </EntrySection><EntrySection title="Vendor and purchase order">
                 <div className="space-y-1.5"><Label>Payee / Person / Vendor</Label><Input value={form.payee} onChange={(e) => setForm({ ...form, payee: e.target.value })} placeholder="e.g. LAMCO / Kanaksinh Dodiya" /></div>
                 <div className="space-y-1.5"><Label>Vendor Master</Label><Select value={form.vendorId || "none"} onValueChange={(v) => setForm({ ...form, vendorId: v === "none" ? "" : v })}><SelectTrigger><SelectValue placeholder="Optional" /></SelectTrigger><SelectContent><SelectItem value="none">No linked vendor</SelectItem>{vendors.map((v) => <SelectItem key={v.id} value={v.id}>{v.name}</SelectItem>)}</SelectContent></Select></div>
                 <div className="space-y-1.5"><Label>PO Link</Label><Select value={form.purchaseOrderId || "none"} onValueChange={(v) => setForm({ ...form, purchaseOrderId: v === "none" ? "" : v })}><SelectTrigger><SelectValue placeholder="Optional" /></SelectTrigger><SelectContent><SelectItem value="none">No linked PO</SelectItem>{purchaseOrders.map((po) => <SelectItem key={po.id} value={po.id}>{po.poNo} — {po.vendorName}</SelectItem>)}</SelectContent></Select></div>
+              </EntrySection><EntrySection title="Payment and description" expanded>
                 <div className="space-y-1.5"><Label>Date *</Label><Input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></div>
                 <div className="space-y-1.5"><Label>Amount (₹) *</Label><Input type="number" min="0" step="0.01" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></div>
                 <div className="space-y-1.5"><Label>Payment Mode</Label><Select value={form.paymentMode} onValueChange={(paymentMode) => setForm({ ...form, paymentMode })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{PAYMENT_MODES.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent></Select></div>
                 <div className="space-y-1.5"><Label>UTR / Bank Reference</Label><Input value={form.bankReference} onChange={(e) => setForm({ ...form, bankReference: e.target.value })} /></div>
                 <div className="space-y-1.5 md:col-span-2"><Label>Description *</Label><Textarea rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="What was paid / purchased and why?" /></div>
+              </EntrySection><EntrySection title="Receipt and documents">
                 <div className="space-y-1.5"><Label>Bill / Receipt</Label><Input type="file" accept="image/*,.pdf" onChange={(e) => setReceipt(e.target.files?.[0] ?? null)} /><p className="text-[11px] text-slate-500">Optional. If unavailable now, mark Document Pending.</p></div>
                 <div className="space-y-1.5"><Label>Document Status</Label><Select value={form.documentStatus} onValueChange={(documentStatus) => setForm({ ...form, documentStatus })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="NOT_REQUIRED">Not Required</SelectItem><SelectItem value="DOCUMENT_PENDING">Document Pending</SelectItem><SelectItem value="AVAILABLE">Available</SelectItem><SelectItem value="VERIFIED">Verified</SelectItem></SelectContent></Select></div>
-              </div>
+</EntrySection>
               {form.transactionType === "INTERNAL_TRANSFER" && <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-800">Internal Transfer will stay in the transaction register for traceability, but it will not be counted as an expense.</div>}
               <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button loading={loading || uploading} onClick={saveExpense}>Save Record</Button></DialogFooter>
             </DialogContent>
@@ -428,7 +432,7 @@ export function ExpensesClient({
         </div>
         <div className="grid gap-5 md:grid-cols-2">
           <div><p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-700">Site / Project Summary</p><table className="w-full text-xs"><thead><tr className="border-y border-slate-200 bg-slate-50"><th className="px-2 py-2 text-left">Site</th><th className="px-2 py-2 text-right">Entries</th><th className="px-2 py-2 text-right">Net Cost</th></tr></thead><tbody>{Array.from(reportRows.reduce((m, r) => { const v=m.get(r.site)??{count:0,amount:0}; v.count++; v.amount+=r.amount; m.set(r.site,v); return m; }, new Map<string,{count:number;amount:number}>()).entries()).sort((a,b)=>b[1].amount-a[1].amount).map(([site,v])=><tr key={site} className="border-b border-slate-100"><td className="px-2 py-2 font-medium">{site}</td><td className="px-2 py-2 text-right">{v.count}</td><td className="px-2 py-2 text-right font-mono">₹{money(v.amount)}</td></tr>)}</tbody></table></div>
-          <div><p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-700">Control Notes</p><div className="space-y-2 rounded-xl bg-slate-50 p-4 text-xs leading-relaxed text-slate-600"><p><b>Internal transfers:</b> recorded for traceability but excluded from expenses.</p><p><b>Salary:</b> automatically read from uploaded final monthly salary sheets and distributed site-wise.</p><p><b>Rattilal labour:</b> remains a separate cash-labour cost and is not included in employee gross salary.</p><p><b>Missing bills:</b> {missingBills.length} direct expense/payment entries need supporting documents in this period.</p></div></div>
+          <div><p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-700">Control Notes</p><div className="space-y-2 rounded-xl bg-slate-50 p-4 text-xs leading-relaxed text-slate-600"><p><b>Internal transfers:</b> recorded for traceability but excluded from expenses.</p><p><b>Salary:</b> automatically read from uploaded final monthly salary sheets and distributed site-wise.</p><p><b>Ratilal labour:</b> remains a separate cash-labour cost and is not included in employee gross salary.</p><p><b>Missing bills:</b> {missingBills.length} direct expense/payment entries need supporting documents in this period.</p></div></div>
         </div>
         <p className="mt-4 border-t border-slate-200 pt-3 text-[10px] text-slate-400">* Internal transfer amounts are displayed only for movement-of-funds tracking and do not affect Net Cost.</p>
       </div>

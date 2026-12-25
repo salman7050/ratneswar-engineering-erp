@@ -1,5 +1,6 @@
 "use server";
 
+import { salaryCost } from "@/lib/salary-cost";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -61,12 +62,12 @@ export async function createSalaryMonthlyRecord(input: z.input<typeof createSche
   if (existing) return fail(`Salary record for ${parsed.data.periodKey} already exists. Delete/replace that record instead of creating a duplicate.`);
 
   const employeeRows = parsed.data.distributions.filter((d) => d.type !== "CASH_LABOUR");
-  const cashRows = parsed.data.distributions.filter((d) => d.type === "CASH_LABOUR");
-  const employeeGross = employeeRows.reduce((sum, row) => sum + row.grossAmount, 0);
+
+  const { employeeGross, cashLabour, totalManpowerCost } = salaryCost(parsed.data.distributions);
   const bankPayable = employeeRows.reduce((sum, row) => sum + row.netPaid, 0);
-  const cashLabour = cashRows.reduce((sum, row) => sum + row.netPaid, 0);
-  const cashLabourGross = cashRows.reduce((sum, row) => sum + row.grossAmount, 0);
-  const totalManpowerCost = employeeGross + cashLabourGross;
+
+  const cashLabourGross = cashLabour;
+
 
   const distributions = [] as Array<{ label: string; type: "EMPLOYEE_SALARY" | "CASH_LABOUR" | "OTHER"; grossAmount: number; netPaid: number; isCash: boolean; sortOrder: number; siteId: string | null }>;
   for (const [index, row] of parsed.data.distributions.entries()) {
@@ -108,13 +109,13 @@ export async function attachSalaryBankFile(input: z.infer<typeof bankSchema>) {
   const parsed = bankSchema.safeParse(input); if (!parsed.success) return zodError(parsed.error);
   const current = await prisma.salaryMonthlyRecord.findUnique({ where: { id: parsed.data.id } });
   if (!current) return fail("Salary record not found.");
-  const expected = Number(current.bankPayable);
-  const difference = Math.round((parsed.data.bankTotal - expected) * 100) / 100;
+
+
   const oldSummary = current.parsedSummary && typeof current.parsedSummary === "object" && !Array.isArray(current.parsedSummary) ? current.parsedSummary as Record<string, unknown> : {};
-  const updated = await prisma.salaryMonthlyRecord.update({ where: { id: current.id }, data: { bankFileName: parsed.data.fileName, bankFileUrl: parsed.data.fileUrl, parsedSummary: { ...oldSummary, bankFileTotal: parsed.data.bankTotal, bankDifference: difference, bankMatched: Math.abs(difference) < 0.01 } as Prisma.InputJsonValue } });
-  await prisma.auditLog.create({ data: { action: "SALARY_BANK_FILE_ATTACHED", entityType: "SalaryMonthlyRecord", entityId: current.id, userId: user.id, metadata: { bankTotal: parsed.data.bankTotal, expected, difference } } });
+  const updated = await prisma.salaryMonthlyRecord.update({ where: { id: current.id }, data: { bankFileName: parsed.data.fileName, bankFileUrl: parsed.data.fileUrl, parsedSummary: { ...oldSummary, bankFileTotal: parsed.data.bankTotal, bankDifference: null, bankMatched: null } as Prisma.InputJsonValue } });
+  await prisma.auditLog.create({ data: { action: "SALARY_BANK_FILE_ATTACHED", entityType: "SalaryMonthlyRecord", entityId: current.id, userId: user.id, metadata: { bankTotal: parsed.data.bankTotal } } });
   revalidatePath("/salary");
-  return ok({ id: updated.id, expected, bankTotal: parsed.data.bankTotal, difference, matched: Math.abs(difference) < 0.01 });
+  return ok({ id: updated.id });
 }
 
 const proofSchema = z.object({ id: z.string(), fileName: z.string().min(1), fileUrl: z.string().min(1) });

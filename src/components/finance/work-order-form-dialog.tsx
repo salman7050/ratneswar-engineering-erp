@@ -1,5 +1,6 @@
 "use client";
 
+import { EntrySection } from "@/components/ui/entry-section";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Pencil } from "lucide-react";
@@ -73,10 +74,12 @@ export function WorkOrderFormDialog({
           <DialogDescription>Formal scope + value document, issued to a client.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+<EntrySection title="Work order details" expanded>
           <div className="flex flex-col gap-1.5"><Label>Work Order Number</Label><Input readOnly value={form.woNo} className="font-mono bg-muted/50" /><span className="text-[11px] text-muted-foreground">Secure number is assigned automatically when saved.</span></div>
           <div className="flex flex-col gap-1.5"><Label>Date</Label><Input type="date" value={form.date} onChange={(e) => set("date", e.target.value)} /></div>
           <div className="flex flex-col gap-1.5 sm:col-span-2"><Label>Client</Label><Input required value={form.client} onChange={(e) => set("client", e.target.value)} /></div>
           <div className="flex flex-col gap-1.5 sm:col-span-2"><Label>Scope of Work</Label><Textarea required value={form.scopeOfWork} onChange={(e) => set("scopeOfWork", e.target.value)} /></div>
+</EntrySection><EntrySection title="Schedule, value and site" expanded>
           <div className="flex flex-col gap-1.5"><Label>Start Date</Label><Input type="date" value={form.startDate} onChange={(e) => set("startDate", e.target.value)} /></div>
           <div className="flex flex-col gap-1.5"><Label>End Date</Label><Input type="date" value={form.endDate} onChange={(e) => set("endDate", e.target.value)} /></div>
           <div className="flex flex-col gap-1.5"><Label>Value (₹)</Label><Input required type="number" value={form.value} onChange={(e) => set("value", e.target.value)} /></div>
@@ -88,6 +91,7 @@ export function WorkOrderFormDialog({
             </Select>
           </div>
           <div className="flex flex-col gap-1.5 sm:col-span-2"><Label>Terms (optional)</Label><Textarea value={form.terms} onChange={(e) => set("terms", e.target.value)} /></div>
+</EntrySection>
           <DialogFooter className="sm:col-span-2">
             <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
             <Button type="submit" variant="gold" loading={loading}>{isEdit ? "Save Changes" : "Create WO"}</Button>

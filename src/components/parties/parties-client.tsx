@@ -1,5 +1,6 @@
 "use client";
 
+import { EntrySection } from "@/components/ui/entry-section";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Building2, HardHat, MoreHorizontal, Pencil, Plus, Power } from "lucide-react";
@@ -37,18 +38,19 @@ export function PartyDialog({ type, party }: { type: "client" | "subcontractor";
     <DialogTrigger asChild>{party ? <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setOpen(true); }}><Pencil className="mr-2 h-4 w-4" />Edit details</DropdownMenuItem> : <Button><Plus className="h-4 w-4" /> Add {type === "client" ? "Client" : "Subcontractor"}</Button>}</DialogTrigger>
     <DialogContent className="max-w-2xl"><form onSubmit={(e) => { e.preventDefault(); run(form); }}>
       <DialogHeader><DialogTitle>{party ? "Edit" : "Add"} {type === "client" ? "Client" : "Subcontractor"}</DialogTitle><DialogDescription>Keep billing details accurate; these values auto-fill invoices, quotations and monthly contracts.</DialogDescription></DialogHeader>
-      <div className="grid gap-4 py-5 sm:grid-cols-2">
+      <div className="space-y-3 py-4"><EntrySection title="Business details" expanded>
         <div className="space-y-1.5"><Label>Code</Label><Input value={form.code} onChange={(e) => set("code", e.target.value.toUpperCase())} placeholder="Optional" /></div>
         <div className="space-y-1.5"><Label>Display Name</Label><Input required value={form.name} onChange={(e) => set("name", e.target.value)} /></div>
         <div className="space-y-1.5 sm:col-span-2"><Label>Legal Name</Label><Input value={form.legalName} onChange={(e) => set("legalName", e.target.value)} /></div>
         <div className="space-y-1.5"><Label>GSTIN</Label><Input value={form.gstin} onChange={(e) => set("gstin", e.target.value.toUpperCase())} /></div>
         <div className="space-y-1.5"><Label>PAN</Label><Input value={form.pan} onChange={(e) => set("pan", e.target.value.toUpperCase())} /></div>
+      </EntrySection><EntrySection title="Contact and billing address">
         <div className="space-y-1.5"><Label>Contact Person</Label><Input value={form.contactPerson} onChange={(e) => set("contactPerson", e.target.value)} /></div>
         <div className="space-y-1.5"><Label>Phone</Label><Input value={form.phone} onChange={(e) => set("phone", e.target.value)} /></div>
         <div className="space-y-1.5 sm:col-span-2"><Label>Email</Label><Input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} /></div>
         <div className="space-y-1.5 sm:col-span-2"><Label>Billing Address</Label><Textarea rows={3} value={form.address} onChange={(e) => set("address", e.target.value)} /></div>
         {type === "subcontractor" && <><div className="space-y-1.5"><Label>Bank Name</Label><Input value={form.bankName} onChange={(e) => set("bankName", e.target.value)} /></div><div className="space-y-1.5"><Label>Account No.</Label><Input value={form.accountNo} onChange={(e) => set("accountNo", e.target.value)} /></div><div className="space-y-1.5"><Label>IFSC</Label><Input value={form.ifsc} onChange={(e) => set("ifsc", e.target.value.toUpperCase())} /></div><div className="space-y-1.5"><Label>Branch</Label><Input value={form.branch} onChange={(e) => set("branch", e.target.value)} /></div></>}
-      </div>
+      </EntrySection></div>
       <DialogFooter><Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button><Button type="submit" loading={loading}>Save</Button></DialogFooter>
     </form></DialogContent>
   </Dialog>;

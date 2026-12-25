@@ -1,5 +1,6 @@
 "use client";
 
+import { EntrySection } from "@/components/ui/entry-section";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Pencil } from "lucide-react";
@@ -100,13 +101,14 @@ export function SiteFormDialog({
       <DialogContent className="max-h-[92vh] max-w-4xl overflow-y-auto">
         <DialogHeader><DialogTitle>{isEdit ? "Edit Site" : "Create Site"}</DialogTitle><DialogDescription>Track direct Ratneswar execution and subcontract execution separately, with site-wise billing defaults.</DialogDescription></DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-5">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <EntrySection title="Site details" expanded grid="grid gap-4 sm:grid-cols-3">
             <div><Label>Site Code</Label><Input value={form.siteCode} onChange={(e) => set("siteCode", e.target.value.toUpperCase())} placeholder="PS-1" /></div>
             <div className="sm:col-span-2"><Label>Site Name</Label><Input required value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="PS-1 SS" /></div>
             <div className="sm:col-span-3"><Label>Location</Label><Input required value={form.location} onChange={(e) => set("location", e.target.value)} /></div>
             <div><Label>Type</Label><Select value={form.type} onValueChange={(value) => set("type", value as any)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{SITE_TYPES.map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></div>
             <div><Label>Status</Label><Select value={form.status} onValueChange={(value) => set("status", value as any)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{SITE_STATUSES.map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></div>
             <div><Label>Capacity</Label><Input value={form.capacity} onChange={(e) => set("capacity", e.target.value)} placeholder="220 kV / 3.7 MW" /></div>
+          </EntrySection><EntrySection title="Client and contract" expanded grid="grid gap-4 sm:grid-cols-3">
             <div><Label>Client Master</Label><Select value={form.clientId} onValueChange={selectClient}><SelectTrigger><SelectValue placeholder="Select client" /></SelectTrigger><SelectContent>{clients.map((client) => <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>)}</SelectContent></Select></div>
             <div className="sm:col-span-2"><Label>Client Display Name</Label><Input required value={form.client} onChange={(e) => set("client", e.target.value)} placeholder="Client / billing party" /></div>
             <div><Label>Execution Type</Label><Select value={form.ownership} onValueChange={(value) => set("ownership", value as any)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="DIRECT">Directly Ratneswar</SelectItem><SelectItem value="SUBCONTRACT">Subcontract</SelectItem></SelectContent></Select></div>
@@ -114,11 +116,11 @@ export function SiteFormDialog({
             <div><Label>Billing Mode</Label><Select value={form.billingMode} onValueChange={(value) => set("billingMode", value as any)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ON_DEMAND">On Demand</SelectItem><SelectItem value="MONTHLY">Monthly</SelectItem><SelectItem value="MILESTONE">Milestone</SelectItem></SelectContent></Select></div>
             <div><Label>Start Date</Label><Input type="date" value={form.startDate} onChange={(e) => set("startDate", e.target.value)} /></div>
             <div><Label>End Date</Label><Input type="date" value={form.endDate} onChange={(e) => set("endDate", e.target.value)} /></div>
-          </div>
+</EntrySection>
 
-          <div className="rounded-xl border border-border bg-muted/25 p-4">
-            <div className="mb-3 font-bold">Default Billing Metadata</div>
-            <div className="grid gap-3 sm:grid-cols-3">
+          <EntrySection title="Billing defaults and notes" grid="grid gap-4 sm:grid-cols-3">
+
+
               <div><Label>Destination</Label><Input value={form.defaultDestination} onChange={(e) => set("defaultDestination", e.target.value)} /></div>
               <div><Label>Payment Terms</Label><Input value={form.defaultPaymentTerms} onChange={(e) => set("defaultPaymentTerms", e.target.value)} /></div>
               <div><Label>Tender No.</Label><Input value={form.defaultTenderNo} onChange={(e) => set("defaultTenderNo", e.target.value)} /></div>
@@ -126,8 +128,8 @@ export function SiteFormDialog({
               <div><Label>Buyer Order Date</Label><Input type="date" value={form.defaultBuyerOrderDate} onChange={(e) => set("defaultBuyerOrderDate", e.target.value)} /></div>
               <div><Label>Latitude / Longitude</Label><div className="grid grid-cols-2 gap-2"><Input value={form.latitude} onChange={(e) => set("latitude", e.target.value)} placeholder="Lat" /><Input value={form.longitude} onChange={(e) => set("longitude", e.target.value)} placeholder="Lng" /></div></div>
               <div className="sm:col-span-3"><Label>Site Notes</Label><Textarea value={form.notes} onChange={(e) => set("notes", e.target.value)} /></div>
-            </div>
-          </div>
+
+</EntrySection>
           <DialogFooter><DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose><Button type="submit" variant="gold" loading={loading}>{isEdit ? "Save Changes" : "Create Site"}</Button></DialogFooter>
         </form>
       </DialogContent>

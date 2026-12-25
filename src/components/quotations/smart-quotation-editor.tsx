@@ -1,5 +1,6 @@
 "use client";
 
+import { EntrySection } from "@/components/ui/entry-section";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Plus, Sparkles, Trash2, ShieldAlert, Calculator, FileCheck2, Stamp } from "lucide-react";
@@ -165,9 +166,9 @@ export function SmartQuotationEditor({
       <div className="flex gap-2">{canUseAI && <Button type="button" variant="outline" disabled={!readyForAI || drafting} loading={drafting} onClick={generateDraft}><Sparkles className="h-4 w-4"/> Generate with Free AI</Button>}<Button disabled={!readyToSave || saving} loading={saving} onClick={submit}><FileCheck2 className="h-4 w-4"/> {isEdit ? "Save Changes" : "Create Quotation"}</Button></div>
     </div>
 
-    <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
+    <div className="entry-editor grid gap-6 xl:grid-cols-[1fr_360px]">
       <div className="space-y-6">
-        <Card className="p-5"><div className="mb-4"><h2 className="font-semibold text-slate-950">1. Recipient & basic work details</h2><p className="text-xs text-slate-500">Only factual details. No preset SSNNL / Vikas / Ascent relation is assumed.</p></div><div className="grid gap-4 md:grid-cols-2">
+        <EntrySection title="Recipient and work details" expanded grid="grid gap-4 md:grid-cols-2">
           <div><Label>Date</Label><Input type="date" value={form.date} onChange={(e) => set("date", e.target.value)}/></div>
           <div><Label>Saved Client (optional)</Label><Select value={form.clientId} onValueChange={selectClient}><SelectTrigger><SelectValue placeholder="Select saved party"/></SelectTrigger><SelectContent>{clients.map((client) => <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>)}</SelectContent></Select></div>
           <div><Label>To / Designation</Label><Input value={form.recipientDesignation} onChange={(e) => set("recipientDesignation", e.target.value)} placeholder="The Deputy Executive Engineer"/></div>
@@ -178,7 +179,7 @@ export function SmartQuotationEditor({
           <div><Label>Site (optional)</Label><Select value={form.siteId} onValueChange={(v) => set("siteId", v)}><SelectTrigger><SelectValue placeholder="No site selected"/></SelectTrigger><SelectContent>{sites.map((site) => <SelectItem key={site.id} value={site.id}>{site.name}</SelectItem>)}</SelectContent></Select></div>
           <div><Label>Valid Till</Label><Input type="date" value={form.validTill} onChange={(e) => set("validTill", e.target.value)}/></div>
           <div className="md:col-span-2"><Label>Work Brief * <span className="text-xs font-normal text-slate-400">(write simple language; AI will formalise it)</span></Label><Textarea rows={3} value={form.scope} onChange={(e) => set("scope", e.target.value)} placeholder="Example: shifting of 5500 kW motor from PS-3 to PS-1 including loading, transportation, unloading and OEM supervision"/></div>
-        </div></Card>
+</EntrySection>
 
         <Card className="p-5"><div className="mb-4 flex items-center justify-between"><div><h2 className="font-semibold text-slate-950">2. Work items, quantities & rates</h2><p className="text-xs text-slate-500">Supports normal Qty × Rate, MT × KM × Rate and fixed/lumpsum items.</p></div><Button variant="outline" size="sm" onClick={() => setItems((old) => [...old, { ...EMPTY_ITEM }])}><Plus className="h-4 w-4"/> Add Item</Button></div><div className="space-y-4">{items.map((item, index) => <div key={index} className="rounded-xl border border-slate-200 bg-slate-50/60 p-4"><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold text-slate-500">ITEM {index + 1}</span>{items.length > 1 && <Button variant="ghost" size="icon" onClick={() => setItems((old) => old.filter((_, i) => i !== index))}><Trash2 className="h-4 w-4 text-red-500"/></Button>}</div><div className="grid gap-3 md:grid-cols-12">
           <div className="md:col-span-7"><Label>Simple item detail *</Label><Input value={item.shortDescription} onChange={(e) => patchItem(index, { shortDescription: e.target.value, description: item.description || e.target.value })} placeholder="Loading of 5500 kW motor"/></div>
@@ -193,12 +194,12 @@ export function SmartQuotationEditor({
           <div className="md:col-span-2"><Label>Amount</Label><div className="flex h-10 items-center rounded-md border bg-white px-3 text-sm font-semibold">{formatINR(itemAmount(item))}</div></div>
         </div></div>)}</div></Card>
 
-        <Card className="p-5"><div className="mb-4 flex items-center justify-between"><div><h2 className="font-semibold text-slate-950">3. AI-prepared quotation wording</h2><p className="text-xs text-slate-500">Everything remains editable before issue.</p></div>{form.aiDrafted && <Badge variant="success">AI Drafted</Badge>}</div><div className="space-y-4">
+        <EntrySection title="Quotation wording and terms" expanded grid="space-y-4">
           <div><Label>Subject *</Label><Textarea rows={2} value={form.subject} onChange={(e) => set("subject", e.target.value)}/></div>
           <div><Label>Opening / Reference paragraph</Label><Textarea rows={4} value={form.introduction} onChange={(e) => set("introduction", e.target.value)}/></div>
           <div><Label>Notes <span className="text-xs font-normal text-slate-400">(one per line)</span></Label><Textarea rows={4} value={form.notes} onChange={(e) => set("notes", e.target.value)}/></div>
           <div><Label>Terms & Conditions <span className="text-xs font-normal text-slate-400">(one per line)</span></Label><Textarea rows={5} value={form.terms} onChange={(e) => set("terms", e.target.value)}/></div>
-        </div></Card>
+</EntrySection>
       </div>
 
       <div className="space-y-4 xl:sticky xl:top-20 xl:self-start">

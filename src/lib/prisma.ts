@@ -14,7 +14,7 @@ function normalizePostgresConnectionString(raw: string): string {
   if (!match) return raw;
 
   const scheme = match[1];
-  const rest = match[2];
+  const rest = match[2] ?? "";
   const separator = rest.lastIndexOf("@");
   if (separator < 0) return raw;
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { EntrySection } from "@/components/ui/entry-section";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Pencil } from "lucide-react";
@@ -72,12 +73,15 @@ export function StockItemFormDialog({
           <DialogDescription>SKU is encoded into the item&apos;s QR label — keep it unique.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid grid-cols-2 gap-3">
+<EntrySection title="Material details" expanded grid="grid grid-cols-2 gap-3">
           <div className="flex flex-col gap-1.5 col-span-2"><Label>Material Name</Label><Input required value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="XLPE Cable 3C x 95 sq mm" /></div>
           <div className="flex flex-col gap-1.5"><Label>SKU</Label><Input required value={form.sku} onChange={(e) => set("sku", e.target.value)} /></div>
           <div className="flex flex-col gap-1.5"><Label>Category</Label><Input required value={form.category} onChange={(e) => set("category", e.target.value)} placeholder="Cables" /></div>
           <div className="flex flex-col gap-1.5"><Label>Unit</Label><Input required value={form.unit} onChange={(e) => set("unit", e.target.value)} placeholder="meter" /></div>
+</EntrySection><EntrySection title="Reorder level and rate" grid="grid grid-cols-2 gap-3">
           <div className="flex flex-col gap-1.5"><Label>Reorder Level</Label><Input type="number" value={form.reorderLevel} onChange={(e) => set("reorderLevel", e.target.value)} /></div>
           <div className="flex flex-col gap-1.5 col-span-2"><Label>Standard Rate (₹, optional)</Label><Input type="number" value={form.standardRate} onChange={(e) => set("standardRate", e.target.value)} /></div>
+</EntrySection>
           <DialogFooter className="col-span-2">
             <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
             <Button type="submit" variant="gold" loading={loading}>{isEdit ? "Save Changes" : "Add Material"}</Button>
