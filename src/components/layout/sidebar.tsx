@@ -19,7 +19,7 @@ export function NavLink({ item, collapsed }: { item: NavItem; collapsed: boolean
   const Icon = resolveIcon(item.icon);
   const active = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href));
   return (
-    <Link href={item.href} title={collapsed ? item.label : undefined} className={cn("group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all", active ? "bg-slate-800 text-white" : "text-slate-600 hover:bg-blue-50/80 hover:text-blue-800")}>
+    <Link href={item.href} title={collapsed ? item.label : undefined} className={cn("group relative flex items-center gap-3 rounded-md px-3 py-2.5 text-[13px] font-medium transition-colors", active ? "bg-slate-800 text-white" : "text-slate-600 hover:bg-blue-50/80 hover:text-blue-800")}>
       <Icon className="relative z-10 h-[18px] w-[18px] shrink-0" />
       {!collapsed && <span className="relative z-10 truncate">{item.label}</span>}
     </Link>

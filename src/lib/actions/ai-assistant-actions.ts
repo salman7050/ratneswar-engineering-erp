@@ -91,7 +91,14 @@ function prettyToolData(toolName: string, data: unknown): string | null {
     ];
     return lines.length ? lines.join("\n") : "No matching master found.";
   }
-  if (["billing_status", "expense_analysis"].includes(toolName)) return `\n${JSON.stringify(data, null, 2)}`;
+  const inr = (value: number) => value.toLocaleString("en-IN", { style: "currency", currency: "INR" });
+  if (toolName === "billing_status" && Array.isArray(data)) {
+    return data.map(row => `${row.site} · ${row.billTo}\n${row.invoice ? [row.invoice.invoiceNo, row.invoice.status, inr(row.invoice.grandTotal)].join(" · ") : "Pending"}`).join("\n\n") || "No active billing contracts.";
+  }
+  if (toolName === "expense_analysis") {
+    const report = data as {totalSpend:number; byMonth:{month:string;value:number}[]; byCategory:{name:string;value:number}[]};
+    return [`Total · ${inr(report.totalSpend)}`, ...report.byMonth.map(r => r.month + " · " + inr(r.value)), ...report.byCategory.map(r => r.name + " · " + inr(r.value))].join("\n");
+  }
   return null;
 }
 
@@ -148,6 +155,7 @@ export async function sendAssistantMessage(history: ChatMessage[]): Promise<Acti
   const user = await getCurrentUser();
   if (!user) return fail("Not signed in.");
   if (!aiAllowed(user.role)) return fail("Ratneswar AI is available only to Owner and Admin.");
+  if (Array.isArray(history)) history = history.slice(-12);
   const invalid = validateHistory(history);
   if (invalid) return fail(invalid);
   const limited = rateLimit(`ai-assistant:${user.id}`, RATE_LIMIT_PER_MINUTE, 60_000);
@@ -156,23 +164,37 @@ export async function sendAssistantMessage(history: ChatMessage[]): Promise<Acti
   let model = process.env.CLOUDFLARE_AI_MODEL || "@cf/zai-org/glm-4.7-flash";
   try {
     const query = history.at(-1)?.content.trim().toLowerCase();
+    if (/^(hi|hello|hey|namaste|help|नमस्ते)[!. ?]*$/i.test(query ?? "")) {
+      return ok({messages: [...history, {role:"assistant" as const, content:"Hello! Select Billing status or Expense analysis for a live report. You can also describe an email, invoice or task in Hindi, Hinglish or English."}], actionsTaken: [], provider:"ERP · Quick help"});
+    }
     const report = query === "billing status" ? "billing_status" : query === "expense analysis" ? "expense_analysis" : null;
     if (report) {
       const reply = await finalizeEnvelope(user, history, JSON.stringify({ toolCalls: [{ name: report, input: {} }] }), model);
       return ok({ ...reply, provider: "ERP · Direct report" });
     }
-    const messages = buildModelMessages(user.name, history);
+    const email = /\b(?:e-?mail|mail|emailing)\b|ईमेल|मेल/i.test(query ?? "") || /^subject:/i.test(history.at(-2)?.content ?? "") && /^(make|edit|change|shorten|rewrite|isko|ise|thoda|add)\b/i.test(query ?? "");
+    const simple = email || /^[0-9 +*/().?-]+$/i.test(query ?? "");
+    const fast = "@cf/meta/llama-3.1-8b-instruct-fp8-fast";
+    if (simple) model = fast;
+    const messages = simple ? [
+      {role: "system" as const, content: `You are Ratneswar AI for Ratneswar Engineering. User: ${user.name}. Respond concisely in their language. For emails return only a polished professional English Subject and body ready to copy. If missing the purpose, ask for it. Never invent facts, credentials or amounts. No tools available. Never claim to have sent or saved anything.`},
+      ...history.slice(-4)
+    ] : buildModelMessages(user.name, history);
     let raw: string;
     try {
-      raw = await callCloudflareAI(messages, model);
+      raw = await callCloudflareAI(messages, model, simple ? 640 : 2048, simple ? 12000 : 25000);
     } catch (error) {
-      const backup = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-      if (model === backup) throw error;
-      model = backup;
-      raw = await callCloudflareAI(messages, model);
+      if (/quota|limit|429|neurons/i.test(String(error))) throw error;
+      model = simple ? "@cf/zai-org/glm-4.7-flash" : fast;
+      raw = await callCloudflareAI(messages, model, 1536, 15000);
+    }
+    if (simple || model === fast) {
+      const response = simple ? raw : safeJson(raw)?.reply;
+      if (!response || (!simple && safeJson(raw)?.toolCalls?.length)) return fail("ERP action unavailable. No changes made. Please use the entry form.");
+      return ok({ messages: [...history, { role: "assistant" as const, content: response }], actionsTaken: [], provider: "Cloudflare AI" });
     }
     return ok(await finalizeEnvelope(user, history, raw, model));
   } catch (error) {
-    return fail(`${error instanceof Error ? error.message : "Cloud AI is unavailable."} The ERP itself remains available.`);
+    return fail(/quota|limit|429|neurons/i.test(String(error)) ? "AI quota reached. Billing status and Expense analysis are available." : "AI unavailable. Use Billing status or Expense analysis, or retry later.");
   }
 }
