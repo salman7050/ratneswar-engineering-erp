@@ -180,6 +180,10 @@ export async function sendAssistantMessage(history: ChatMessage[]): Promise<Acti
       {role: "system" as const, content: `You are Ratneswar AI for Ratneswar Engineering. User: ${user.name}. Respond concisely in their language. For emails return only a polished professional English Subject and body ready to copy. If missing the purpose, ask for it. Never invent facts, credentials or amounts. No tools available. Never claim to have sent or saved anything.`},
       ...history.slice(-4)
     ] : buildModelMessages(user.name, history);
+    if (email) {
+      messages[0] = { role: "system", content: "Professional English business correspondence. Translate Hindi or Hinglish instructions into an English email unless explicitly asked for another language. Output only Subject: ... followed by a blank line, salutation and concise body. No signature or closing, the app appends them. Never send email or make claims about sending. Never invent details." };
+      messages[messages.length - 1] = {role: "user", content: history.at(-1)!.content + "\nWrite the draft in professional English unless explicitly requested otherwise. End before the signature."};
+    }
     let raw: string;
     try {
       raw = await callCloudflareAI(messages, model, simple ? 640 : 2048, simple ? 12000 : 25000);
@@ -189,7 +193,11 @@ export async function sendAssistantMessage(history: ChatMessage[]): Promise<Acti
       raw = await callCloudflareAI(messages, model, 1536, 15000);
     }
     if (simple || model === fast) {
-      const response = simple ? raw : safeJson(raw)?.reply;
+      let response = simple ? raw : safeJson(raw)?.reply;
+      if (email && response && /^subject:/i.test(response.trim())) {
+        const body = response.trim().replace(/\n[ \t]*(?:(?:best|kind|warm|with) )?(?:regards|sincerely|yours faithfully|best wishes|thanks and regards|dhanyavad|best)[,!. ]*(?:\n[\s\S]*)?$/i, "").trim();
+        response = body + "\n\nBest regards,\n" + user.name + "\nRatneswar Engineering";
+      }
       if (!response || (!simple && safeJson(raw)?.toolCalls?.length)) return fail("ERP action unavailable. No changes made. Please use the entry form.");
       return ok({ messages: [...history, { role: "assistant" as const, content: response }], actionsTaken: [], provider: "Cloudflare AI" });
     }
