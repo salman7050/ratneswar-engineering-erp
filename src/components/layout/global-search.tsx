@@ -50,7 +50,7 @@ export function GlobalSearch() {
       onBlur={() => window.setTimeout(() => setOpen(false), 140)}
       onKeyDown={(event) => { if (event.key === "Enter" && results[0]) go(results[0].href); }}
       placeholder="Jump to sites, invoices, PO or settings…"
-      className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-16 text-sm outline-none transition focus:border-blue-300 focus:bg-white focus:ring-4 focus:ring-blue-100"
+      className="h-10 w-full rounded-md border border-slate-200 bg-slate-50 pl-10 pr-16 text-sm outline-none transition focus:border-blue-300 focus:bg-white focus:ring-4 focus:ring-blue-100"
     />
     <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border bg-white px-1.5 py-0.5 text-[10px] text-slate-400">Ctrl K</span>
     {open && <div className="absolute left-0 right-0 top-12 z-50 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">

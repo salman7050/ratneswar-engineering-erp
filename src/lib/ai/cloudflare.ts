@@ -31,11 +31,20 @@ export function cloudAiConfigured() {
 
 export async function callCloudflareAI(
   messages: CloudAiMessage[],
-  model = process.env.CLOUDFLARE_AI_MODEL || "@cf/zai-org/glm-4.7-flash"
+  model = process.env.CLOUDFLARE_AI_MODEL || "@cf/zai-org/glm-4.7-flash",
+  maxTokens = 4096,
+  timeoutMs = 60_000
 ): Promise<string> {
   const binding = workersAi();
   if (binding) {
-    const result = await binding.run(model, { messages, temperature: 0.1, max_tokens: 4096 });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("Cloud AI timed out.")), timeoutMs);
+    });
+    const result = await Promise.race([
+      Promise.resolve().then(() => binding.run(model, { messages, temperature: 0.1, max_tokens: maxTokens })),
+      deadline,
+    ]).finally(() => clearTimeout(timer));
     const text = readText(result);
     if (text) return text;
     throw new Error("Workers AI returned an empty response.");
@@ -46,13 +55,13 @@ export async function callCloudflareAI(
   if (!accountId || !token) throw new Error("Cloud AI is not configured yet. Add the Cloudflare account ID and AI API token in hosting environment variables.");
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60_000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const endpoint = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`;
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ messages, temperature: 0.1 }),
+      body: JSON.stringify({ messages, temperature: 0.1, max_tokens: maxTokens }),
       signal: controller.signal,
       cache: "no-store",
     });
