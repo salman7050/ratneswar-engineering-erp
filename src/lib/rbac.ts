@@ -6,22 +6,21 @@ const OWNER_ADMIN: AppRole[] = ["OWNER", "ADMIN"];
 
 /**
  * Final access model: only OWNER and ADMIN logins are accepted by auth.
- * Admin handles daily operations; Owner is the approval authority for
- * high-risk/high-value commercial actions. Both can work normally.
+ * Owner and Admin can independently approve commercial actions.
  */
 export const PERMISSIONS: Matrix = {
   dashboard: { view: CORE },
   command_center: { view: CORE, create: CORE, edit: CORE, delete: CORE },
   sites: { view: CORE, create: CORE, edit: CORE, delete: CORE },
-  tenders: { view: CORE, create: CORE, edit: CORE, delete: CORE, approve: ["OWNER"] },
+  tenders: { view: CORE, create: CORE, edit: CORE, delete: CORE, approve: CORE },
   documents: { view: CORE, create: CORE, edit: CORE, delete: CORE },
-  expenses: { view: CORE, create: CORE, edit: CORE, delete: CORE, approve: ["OWNER"] },
+  expenses: { view: CORE, create: CORE, edit: CORE, delete: CORE, approve: CORE },
   employees: { view: [], create: [], edit: [], delete: [] },
   salary: { view: CORE, create: CORE, edit: CORE, delete: CORE, approve: [] },
-  quotations: { view: CORE, create: CORE, edit: CORE, delete: CORE, approve: ["OWNER"] },
-  invoices: { view: CORE, create: CORE, edit: CORE, delete: CORE, approve: ["OWNER"] },
-  billing: { view: CORE, create: CORE, edit: CORE, delete: CORE, approve: ["OWNER"] },
-  purchase_orders: { view: CORE, create: CORE, edit: CORE, delete: CORE, approve: ["OWNER"] },
+  quotations: { view: CORE, create: CORE, edit: CORE, delete: CORE, approve: CORE },
+  invoices: { view: CORE, create: CORE, edit: CORE, delete: CORE, approve: CORE },
+  billing: { view: CORE, create: CORE, edit: CORE, delete: CORE, approve: CORE },
+  purchase_orders: { view: CORE, create: CORE, edit: CORE, delete: CORE, approve: CORE },
   inventory: { view: [], create: [], edit: [], delete: [] },
   reports: { view: CORE },
   users: { view: ["OWNER"], create: ["OWNER"], edit: ["OWNER"], delete: ["OWNER"] },

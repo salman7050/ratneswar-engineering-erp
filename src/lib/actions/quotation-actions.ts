@@ -163,14 +163,12 @@ export async function updateQuotation(id: string, input: z.infer<typeof quotatio
 export async function approveQuotation(id: string, note?: string) {
   const { user, error } = await authorize("quotations", "approve");
   if (!user) return error;
-  if (user.role !== "OWNER") return fail("Risk approval must be completed by a Owner account.");
-  const current = await prisma.quotation.findUnique({ where: { id }, select: { createdById: true, approvalStatus: true } });
+  const current = await prisma.quotation.findUnique({ where: { id }, select: { approvalStatus: true } });
   if (!current) return fail("Quotation not found.");
-  if (current.createdById === user.id) return fail("The creator cannot approve the same quotation.");
-  if (current.approvalStatus === "NOT_REQUIRED") return fail("This quotation does not require owner approval.");
+  if (current.approvalStatus !== "PENDING") return fail("This quotation is not pending approval.");
 
   const quotation = await prisma.quotation.update({
-    where: { id },
+    where: { id, approvalStatus: "PENDING" },
     data: { approvalStatus: "APPROVED", approvedAt: new Date(), approvedById: user.id, approvalNote: note?.trim() || null },
   });
   await prisma.auditLog.create({ data: { action: "QUOTATION_APPROVED", entityType: "Quotation", entityId: id, userId: user.id, metadata: { note: note || null } } });
@@ -181,12 +179,11 @@ export async function approveQuotation(id: string, note?: string) {
 export async function rejectQuotationApproval(id: string, note: string) {
   const { user, error } = await authorize("quotations", "approve");
   if (!user) return error;
-  if (user.role !== "OWNER") return fail("Risk approval must be completed by a Owner account.");
   if (!note.trim()) return fail("Enter a rejection/revision note.");
-  const current = await prisma.quotation.findUnique({ where: { id }, select: { createdById: true } });
+  const current = await prisma.quotation.findUnique({ where: { id }, select: { approvalStatus: true } });
   if (!current) return fail("Quotation not found.");
-  if (current.createdById === user.id) return fail("The creator cannot review the same quotation.");
-  const quotation = await prisma.quotation.update({ where: { id }, data: { approvalStatus: "REJECTED", approvalNote: note.trim(), approvedAt: null, approvedById: user.id } });
+  if (current.approvalStatus !== "PENDING") return fail("This quotation is not pending approval.");
+  const quotation = await prisma.quotation.update({ where: { id, approvalStatus: "PENDING" }, data: { approvalStatus: "REJECTED", approvalNote: note.trim(), approvedAt: null, approvedById: user.id } });
   await prisma.auditLog.create({ data: { action: "QUOTATION_APPROVAL_REJECTED", entityType: "Quotation", entityId: id, userId: user.id, metadata: { note } } });
   revalidatePath(`/quotations/${id}`); revalidatePath("/quotations");
   return ok(quotation);
@@ -207,7 +204,7 @@ export async function updateQuotationStatus(id: string, status: "DRAFT" | "SENT"
   const current = await prisma.quotation.findUnique({ where: { id }, select: { approvalStatus: true } });
   if (!current) return fail("Quotation not found.");
   if ((status === "SENT" || status === "ACCEPTED") && (current.approvalStatus === "PENDING" || current.approvalStatus === "REJECTED")) {
-    return fail("Owner approval is required before this quotation can be issued or accepted.");
+    return fail("Approval is required before this quotation can be issued or accepted.");
   }
   const quotation = await prisma.quotation.update({ where: { id }, data: { status } });
   await prisma.auditLog.create({ data: { action: "QUOTATION_STATUS_CHANGED", entityType: "Quotation", entityId: id, userId: user.id, metadata: { status } } });
@@ -223,7 +220,7 @@ export async function convertQuotationToInvoice(id: string) {
   const quotation = await prisma.quotation.findUnique({ where: { id }, include: { items: true, clientAccount: true } });
   if (!quotation) return fail("Quotation not found.");
   if (quotation.status !== "ACCEPTED") return fail("Accept the quotation before converting it to an invoice.");
-  if (quotation.approvalStatus === "PENDING" || quotation.approvalStatus === "REJECTED") return fail("Owner approval is required before invoicing this quotation.");
+  if (quotation.approvalStatus === "PENDING" || quotation.approvalStatus === "REJECTED") return fail("Approval is required before invoicing this quotation.");
 
   const date = new Date();
   const invoice = await prisma.$transaction(async tx => {

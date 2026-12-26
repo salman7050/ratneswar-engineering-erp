@@ -104,7 +104,7 @@ export function POForm({
 
   const { run: runCreate, loading: creating } = useAction(createPurchaseOrder, { successMessage: "Purchase order saved as draft", onSuccess: (created) => router.push(`/purchase-orders/${(created as { id: string }).id}`) });
   const { run: runUpdate, loading: updating } = useAction((payload: ReturnType<typeof buildPayload>) => updatePurchaseOrder(po!.id, payload), { successMessage: "Purchase order updated", onSuccess: () => router.push(`/purchase-orders/${po!.id}`) });
-  const { run: runSubmit, loading: submitting } = useAction(submitForApproval, { successMessage: "Sent to Owner for approval", onSuccess: () => router.push(`/purchase-orders/${po!.id}`) });
+  const { run: runSubmit, loading: submitting } = useAction(submitForApproval, { successMessage: "Submitted for approval", onSuccess: () => router.push(`/purchase-orders/${po!.id}`) });
 
   function save(e: React.FormEvent) { e.preventDefault(); mode === "create" ? runCreate(buildPayload()) : runUpdate(buildPayload()); }
   async function saveAndSubmit() { if (!po) return; await runUpdate(buildPayload()); runSubmit(po.id); }
@@ -149,6 +149,6 @@ export function POForm({
       <Field label="Signature on this PO" className="sm:col-span-2 lg:col-span-3"><Select value={form.includeSignature ? form.signatureAssetId || defaultSignature : "none"} onValueChange={(v) => setForm((f) => ({ ...f, includeSignature: v !== "none", signatureAssetId: v === "none" ? "" : v }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">No digital signature / stamp</SelectItem>{signatures.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}{s.isDefault ? " — Default" : ""}</SelectItem>)}</SelectContent></Select>{form.includeSignature && <div className="mt-2 flex items-center gap-2 text-xs text-emerald-700"><Stamp className="h-3.5 w-3.5" /> Selected combined signature + stamp will appear in the A4 PDF.</div>}</Field>
     </SectionCard>
 
-    <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(15,23,42,.05)] backdrop-blur sm:-mx-6 sm:px-6"><Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button><Button type="submit" variant="outline" loading={creating || updating}><Save className="h-4 w-4" /> Save Draft</Button>{mode === "edit" && <Button type="button" loading={submitting} onClick={saveAndSubmit} disabled={busy}><Send className="h-4 w-4" /> Save & Send to Owner</Button>}</div>
+    <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(15,23,42,.05)] backdrop-blur sm:-mx-6 sm:px-6"><Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button><Button type="submit" variant="outline" loading={creating || updating}><Save className="h-4 w-4" /> Save Draft</Button>{mode === "edit" && <Button type="button" loading={submitting} onClick={saveAndSubmit} disabled={busy}><Send className="h-4 w-4" /> Save & Submit for approval</Button>}</div>
   </form>;
 }

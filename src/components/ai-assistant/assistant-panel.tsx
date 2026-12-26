@@ -11,6 +11,8 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 const QUICK_ACTIONS = [
+  { icon: Receipt, label: "Billing status", prompt: "Billing status" },
+  { icon: WalletCards, label: "Expense analysis · 6 months", prompt: "Expense analysis" },
   { icon: ShoppingCart, label: "Create purchase order", prompt: "Mujhe PO banana hai. Jo details missing ho sirf wahi puchho, existing vendor/site master pehle check karna." },
   { icon: FileText, label: "Prepare quotation", prompt: "Mujhe quotation banana hai. Main Hindi/Hinglish me rough detail dunga; professional English me draft karke missing financial details puchhna." },
   { icon: Receipt, label: "Create invoice", prompt: "Mujhe invoice banana hai. Site/client billing profile check karke jo details missing ho wahi puchho." },
@@ -26,7 +28,7 @@ export function AssistantPanel({ open, onOpenChange, initialPrompt = "" }: { ope
   const [input, setInput] = React.useState("");
   const [loading, setLoading] = React.useState(false);
   const [actions, setActions] = React.useState<AssistantAction[]>([]);
-  const [provider, setProvider] = React.useState("Cloudflare Workers AI · free daily quota");
+  const [provider, setProvider] = React.useState("Ratneswar AI");
   const scrollRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" }); }, [messages.length, loading]);
@@ -36,11 +38,19 @@ export function AssistantPanel({ open, onOpenChange, initialPrompt = "" }: { ope
     if (!text.trim() || loading) return;
     const next = [...messages, { role: "user" as const, content: text.trim() }];
     setMessages(next); setInput(""); setLoading(true);
-    const result = await sendAssistantMessage(next);
-    if (!result.ok) { setLoading(false); toast.error("Ratneswar AI", result.error); return; }
-    setProvider(result.data.provider);
-    setMessages(result.data.messages); setLoading(false);
-    if (result.data.actionsTaken.length) { setActions((old) => [...old, ...result.data.actionsTaken]); router.refresh(); }
+    try {
+      const result = await sendAssistantMessage(next);
+      if (!result.ok) { setMessages(messages); setInput(text); toast.error("Ratneswar AI", result.error); return; }
+      setProvider(result.data.provider);
+      setMessages(result.data.messages);
+      if (result.data.actionsTaken.length) { setActions((old) => [...old, ...result.data.actionsTaken]); router.refresh(); }
+    } catch {
+      setMessages(messages);
+      setInput(text);
+      toast.error("Ratneswar AI", "Connection interrupted. Check recent records before retrying.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return <Sheet open={open} onOpenChange={onOpenChange}><SheetContent side="right" className="flex w-full flex-col gap-0 border-l border-slate-200 bg-white p-0 sm:max-w-lg">

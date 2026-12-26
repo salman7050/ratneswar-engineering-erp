@@ -213,7 +213,7 @@ export function ExpensePortalAdmin({ data, canApprove }: { data: AdminData; canA
         <div className="mb-4">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">Employee Expense Portal</p>
           <h2 className="mt-1 text-xl font-bold text-slate-900">Expense Links, Verification & Member Passbook</h2>
-          <p className="mt-1 text-sm text-slate-500">Employee submissions remain pending until Owner approval. Approval creates company expense + member passbook debit automatically.</p>
+          <p className="mt-1 text-sm text-slate-500">Employee submissions remain pending until Admin or Owner approval. Approval creates company expense + member passbook debit automatically.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {tabs.map(([value, label]) => (
@@ -258,7 +258,7 @@ export function ExpensePortalAdmin({ data, canApprove }: { data: AdminData; canA
                 {canApprove ? <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-4 py-3">
                   <button disabled={reject.loading} onClick={() => reject.run(submission.id)} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50"><X className="h-4 w-4" /> Reject</button>
                   <button disabled={approve.loading} onClick={() => approve.run(submission.id)} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"><Check className="h-4 w-4" /> Approve & Post</button>
-                </div> : <p className="border-t px-4 py-3 text-sm text-slate-600">Awaiting Owner approval</p>}
+                </div> : <p className="border-t px-4 py-3 text-sm text-slate-600">Awaiting Admin or Owner approval</p>}
               </div>
             );
           })}
