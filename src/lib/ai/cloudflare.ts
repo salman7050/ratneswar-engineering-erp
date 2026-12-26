@@ -1,7 +1,13 @@
 import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 
-type WorkersAi = { run(model: string, input: { messages: CloudAiMessage[]; temperature: number; max_tokens: number }): Promise<{ response?: string } | string> };
+type Output = string | { response?: string; choices?: { message?: { content?: string } }[] };
+function readText(result?: Output) {
+  const value = typeof result === "string" ? result : result?.response || result?.choices?.[0]?.message?.content;
+  return typeof value === "string" ? value.trim() : "";
+}
+
+type WorkersAi = { run(model: string, input: { messages: CloudAiMessage[]; temperature: number; max_tokens: number }): Promise<Output> };
 
 function workersAi() {
   try {
@@ -16,7 +22,7 @@ export type CloudAiMessage = { role: "system" | "user" | "assistant"; content: s
 interface CloudflareAiResponse {
   success?: boolean;
   errors?: Array<{ message?: string }>;
-  result?: { response?: string } | string;
+  result?: Output;
 }
 
 export function cloudAiConfigured() {
@@ -30,7 +36,7 @@ export async function callCloudflareAI(
   const binding = workersAi();
   if (binding) {
     const result = await binding.run(model, { messages, temperature: 0.1, max_tokens: 4096 });
-    const text = (typeof result === "string" ? result : result.response)?.trim();
+    const text = readText(result);
     if (text) return text;
     throw new Error("Workers AI returned an empty response.");
   }
@@ -58,7 +64,7 @@ export async function callCloudflareAI(
     }
 
     const result = payload.result;
-    const text = typeof result === "string" ? result : result?.response;
+    const text = readText(result);
     if (!text?.trim()) throw new Error("Cloud AI returned an empty response.");
     return text.trim();
   } finally {

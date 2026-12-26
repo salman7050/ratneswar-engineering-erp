@@ -324,7 +324,7 @@ export async function submitForApproval(id: string) {
 }
 
 const STAGE_ORDER = ["OWNER"] as const;
-const STAGE_ROLE: Record<(typeof STAGE_ORDER)[number], string[]> = { OWNER: ["OWNER"] };
+const STAGE_ROLE: Record<(typeof STAGE_ORDER)[number], string[]> = { OWNER: ["OWNER", "ADMIN"] };
 
 const approveSchema = z.object({ id: z.string(), comment: z.string().max(1000).optional().nullable() });
 

@@ -27,7 +27,7 @@ export default async function QuotationsPage() {
     <div className="grid gap-3 md:grid-cols-4">
       <Card className="p-4"><p className="text-xs text-slate-500">Total</p><p className="mt-1 text-2xl font-bold">{quotations.length}</p></Card>
       <Card className="p-4"><p className="text-xs text-slate-500">Draft / Pending</p><p className="mt-1 text-2xl font-bold">{quotations.filter((q) => q.status === "DRAFT").length}</p></Card>
-      <Card className="p-4"><p className="text-xs text-slate-500">Owner Approval</p><p className="mt-1 text-2xl font-bold text-amber-600">{quotations.filter((q) => q.approvalStatus === "PENDING").length}</p></Card>
+      <Card className="p-4"><p className="text-xs text-slate-500">Approval</p><p className="mt-1 text-2xl font-bold text-amber-600">{quotations.filter((q) => q.approvalStatus === "PENDING").length}</p></Card>
       <Card className="p-4"><p className="text-xs text-slate-500">Accepted</p><p className="mt-1 text-2xl font-bold text-emerald-600">{quotations.filter((q) => q.status === "ACCEPTED").length}</p></Card>
     </div>
 

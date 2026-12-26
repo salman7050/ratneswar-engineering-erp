@@ -20,7 +20,7 @@ export const APPROVAL_STAGE_LABEL: Record<string, string> = {
   NONE: "Not submitted",
   ENGINEER: "Legacy Engineer Stage",
   MANAGER: "Legacy Approval Stage",
-  OWNER: "Owner",
+  OWNER: "Admin or Owner",
   DONE: "Fully Approved",
 };
 

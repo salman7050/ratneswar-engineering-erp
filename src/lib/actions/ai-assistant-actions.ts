@@ -153,9 +153,24 @@ export async function sendAssistantMessage(history: ChatMessage[]): Promise<Acti
   const limited = rateLimit(`ai-assistant:${user.id}`, RATE_LIMIT_PER_MINUTE, 60_000);
   if (!limited.ok) return fail(`Too many requests. Try again in ${Math.ceil(limited.retryAfterMs / 1000)} seconds.`);
 
-  const model = process.env.CLOUDFLARE_AI_MODEL || "@cf/zai-org/glm-4.7-flash";
+  let model = process.env.CLOUDFLARE_AI_MODEL || "@cf/zai-org/glm-4.7-flash";
   try {
-    const raw = await callCloudflareAI(buildModelMessages(user.name, history), model);
+    const query = history.at(-1)?.content.trim().toLowerCase();
+    const report = query === "billing status" ? "billing_status" : query === "expense analysis" ? "expense_analysis" : null;
+    if (report) {
+      const reply = await finalizeEnvelope(user, history, JSON.stringify({ toolCalls: [{ name: report, input: {} }] }), model);
+      return ok({ ...reply, provider: "ERP · Direct report" });
+    }
+    const messages = buildModelMessages(user.name, history);
+    let raw: string;
+    try {
+      raw = await callCloudflareAI(messages, model);
+    } catch (error) {
+      const backup = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+      if (model === backup) throw error;
+      model = backup;
+      raw = await callCloudflareAI(messages, model);
+    }
     return ok(await finalizeEnvelope(user, history, raw, model));
   } catch (error) {
     return fail(`${error instanceof Error ? error.message : "Cloud AI is unavailable."} The ERP itself remains available.`);
