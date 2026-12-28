@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useUser } from "@/components/providers/supabase-provider";
 import { partners } from "@/lib/work-sharing";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,8 @@ export function TaskFormDialog({ trigger, onCreated }: {
   trigger?: React.ReactNode;
   onCreated?: () => void;
 }) {
-  const router = useRouter();
+  const user = useUser();
+  const key = user ? "work-draft:" + user.id : null;
   const [open, setOpen] = React.useState(false);
   const [recipient, setRecipient] = React.useState<typeof partners[number] | "Common">();
   const [work, setWork] = React.useState("");
@@ -25,9 +26,17 @@ export function TaskFormDialog({ trigger, onCreated }: {
       setWork("");
       setOpen(false);
       onCreated?.();
-      router.refresh();
+      try { if (key) sessionStorage.removeItem(key); } catch {}
     },
   });
+
+  function saveDraft(text: string, to: typeof recipient) {
+    setWork(text);
+    setRecipient(to);
+    try {
+      if (key) sessionStorage.setItem(key, JSON.stringify({ work: text, recipient: to }));
+    } catch {}
+  }
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -41,7 +50,13 @@ export function TaskFormDialog({ trigger, onCreated }: {
     <Dialog open={open} onOpenChange={next => {
       if (loading) return;
       setOpen(next);
-      if (!next) { setWork(""); setRecipient(undefined); }
+      if (next && key) {
+        try {
+          const draft = JSON.parse(sessionStorage.getItem(key) || "null");
+          setWork(typeof draft?.work === "string" ? draft.work : "");
+          setRecipient([...partners, "Common"].includes(draft?.recipient) ? draft.recipient : undefined);
+        } catch {}
+      }
     }}>
       <DialogTrigger asChild>
         {trigger ?? <Button size="sm"><Plus className="h-4 w-4" /> Add work</Button>}
@@ -50,14 +65,14 @@ export function TaskFormDialog({ trigger, onCreated }: {
         <DialogHeader><DialogTitle>Add work</DialogTitle></DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <Input autoFocus required aria-label="Work" placeholder="What needs to be done?"
-            value={work} onChange={e => setWork(e.target.value)} maxLength={200} disabled={loading} />
+            value={work} onChange={e => saveDraft(e.target.value, recipient)} maxLength={200} disabled={loading} />
           <fieldset>
             <legend className="mb-2 text-sm font-medium">Assign To</legend>
             <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
               {([...partners, "Common"] as const).map(name => (
                 <label key={name} className="cursor-pointer">
                   <input className="peer sr-only" type="radio" name="recipient" value={name}
-                    checked={recipient === name} onChange={() => setRecipient(name)} disabled={loading} />
+                    checked={recipient === name} onChange={() => saveDraft(work, name)} disabled={loading} />
                   <span className="block rounded-md py-2 text-center text-xs text-slate-700 peer-checked:bg-slate-800 peer-checked:text-white peer-focus-visible:ring-2">
                     {name.split(" ")[0]}
                   </span>
@@ -67,7 +82,7 @@ export function TaskFormDialog({ trigger, onCreated }: {
             {!recipient && <p className="mt-1 text-xs text-muted-foreground">Leave blank for yourself.</p>}
           </fieldset>
           <DialogFooter>
-            <DialogClose asChild><Button type="button" variant="outline" disabled={loading}>Cancel</Button></DialogClose>
+            <DialogClose asChild><Button type="button" variant="outline" disabled={loading} onClick={() => saveDraft("", undefined)}>Discard</Button></DialogClose>
             <Button type="submit" loading={loading} disabled={loading || work.trim().length < 2}>Save work</Button>
           </DialogFooter>
         </form>

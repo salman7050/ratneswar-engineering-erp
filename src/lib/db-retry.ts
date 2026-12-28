@@ -55,7 +55,9 @@ export async function withDatabaseRetry<T>(
       lastError = error;
       const safe = safeDatabaseError(error);
 
-      if (!retryable(error) || attempt === attempts) {
+      const interruptedRead = ["required-user", "current-user", "todo-list"].includes(label)
+        && /timeout exceeded when trying to connect|socket closed|ECONNRESET|ETIMEDOUT|connection closed/i.test(safe.message);
+      if ((!retryable(error) && !interruptedRead) || attempt === attempts) {
         console.error(`[database:${label}] failed`, safe);
         throw error;
       }
