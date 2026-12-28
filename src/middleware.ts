@@ -15,7 +15,7 @@ const PUBLIC_PATHS = [
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (/^\/expense\/[a-f0-9]{64}\/?$/.test(pathname) || /^\/api\/expense-link\/[a-f0-9]{64}\/submit\/?$/.test(pathname)) {
+  if (pathname === "/clock" || pathname === "/api/clock" || /^\/expense\/[a-f0-9]{64}\/?$/.test(pathname) || /^\/api\/expense-link\/[a-f0-9]{64}\/submit\/?$/.test(pathname)) {
     const response = NextResponse.next();
     response.headers.set("Cache-Control", "private, no-store");
     response.headers.set("Referrer-Policy", "no-referrer");

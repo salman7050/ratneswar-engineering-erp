@@ -28,6 +28,7 @@ export function NavLink({ item, collapsed }: { item: NavItem; collapsed: boolean
 
 const groups = [
   { label: "Workspace", items: ["/dashboard", "/sites", "/clients", "/vendors"] },
+  { label: "Operations", items: ["/attendance","/employees","/tenders","/work-orders","/inventory"] },
   { label: "Commercial", items: ["/quotations", "/purchase-orders", "/invoices", "/expenses", "/salary", "/billing"] },
   { label: "Records", items: ["/analytics", "/our-work", "/documents"] },
 ];
