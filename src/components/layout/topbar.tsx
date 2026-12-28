@@ -1,4 +1,5 @@
 "use client";
+import {FieldAlerts} from "./field-alerts";
 
 import { Sparkles, WifiOff } from "lucide-react";
 import { MobileSidebar } from "@/components/layout/mobile-sidebar";
@@ -17,6 +18,6 @@ export function Topbar({ title, brand }: { title?: string; brand: { name: string
     {title && <h1 className="truncate text-base font-semibold text-slate-900">{title}</h1>}
     <div className="hidden max-w-xl flex-1 items-center md:flex"><GlobalSearch /></div>
     {!isOnline && <span className="flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700"><WifiOff className="h-3.5 w-3.5" /> Offline</span>}
-    <div className="ml-auto flex items-center gap-2">{aiAllowed && <Button onClick={() => window.dispatchEvent(new CustomEvent("open-ratneswar-ai"))} size="sm" className="hidden  sm:flex"><Sparkles className="h-4 w-4" /> Ratneswar AI</Button>}<div className="h-7 w-px bg-blue-100" /><UserMenu /></div>
+    <div className="ml-auto flex items-center gap-2"><FieldAlerts/> {aiAllowed && <Button onClick={() => window.dispatchEvent(new CustomEvent("open-ratneswar-ai"))} size="sm" className="hidden  sm:flex"><Sparkles className="h-4 w-4" /> Ratneswar AI</Button>}<div className="h-7 w-px bg-blue-100" /><UserMenu /></div>
   </header>;
 }
