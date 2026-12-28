@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { TaskFormDialog } from "@/components/command-center/task-form-dialog";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { updateTaskStatus } from "@/lib/actions/command-center-actions";
-import { useRouter } from "next/navigation";
+
 import { workLabel } from "@/lib/work-sharing";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
@@ -31,27 +31,61 @@ function isOpen(task: TodoTask) {
 }
 
 export function TodoDrawer({ collapsed = false, mobile = false }: { collapsed?: boolean; mobile?: boolean }) {
-  const router = useRouter();
+
   const [open, setOpen] = React.useState(false);
   const [payload, setPayload] = React.useState<TodoPayload | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [view, setView] = React.useState<View>("all");
   const [query, setQuery] = React.useState("");
+  const [problem, setProblem] = React.useState("");
+  const active = React.useRef<AbortController | null>(null);
   const load = React.useCallback(async () => {
+    active.current?.abort();
+    const controller = new AbortController();
+    active.current = controller;
+    const { signal } = controller;
     setLoading(true);
+    setProblem("");
     try {
-      const response = await fetch("/api/todo", { cache: "no-store" });
-      if (!response.ok) throw new Error("Could not load tasks");
-      const data = await response.json() as TodoPayload;
-      setPayload(data);
-    } catch (error) {
-      toast.error("To Do", error instanceof Error ? error.message : "Could not load tasks.");
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (signal.aborted) return;
+        try {
+          const response = await fetch("/api/todo", { cache: "no-store", signal });
+          if (response.redirected || [401, 403].includes(response.status)) {
+            setPayload(null);
+            setProblem("Session expired. Sign in again.");
+            return;
+          }
+          if (!response.ok) throw new Error("Task list unavailable");
+          const data = await response.json() as TodoPayload;
+          if (!Array.isArray(data.tasks)) throw new Error("Invalid task list");
+          if (!signal.aborted) setPayload(data);
+          return;
+        } catch {
+          if (signal.aborted) return;
+          if (attempt === 0 && navigator.onLine) {
+            await new Promise(resolve => setTimeout(resolve, 800));
+            continue;
+          }
+          setProblem("Could not refresh work. Check the list before saving again.");
+          return;
+        }
+      }
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, []);
 
-  React.useEffect(() => { if (open) void load(); }, [open, load]);
+  React.useEffect(() => {
+    if (!open) return;
+    void load();
+    const retry = () => void load();
+    window.addEventListener("online", retry);
+    return () => {
+      active.current?.abort();
+      window.removeEventListener("online", retry);
+    };
+  }, [open, load]);
 
   const filtered = (payload?.tasks ?? []).filter(task =>
     (view === "completed" ? task.status === "COMPLETED" : isOpen(task)) &&
@@ -59,10 +93,11 @@ export function TodoDrawer({ collapsed = false, mobile = false }: { collapsed?: 
   );
 
   async function toggleComplete(task: TodoTask) {
-    const result = await updateTaskStatus({ id: task.id, status: task.status === "COMPLETED" ? "PENDING" : "COMPLETED" });
-    if (!result.ok) return toast.error("To Do", result.error);
+    try {
+      const result = await updateTaskStatus({ id: task.id, status: task.status === "COMPLETED" ? "PENDING" : "COMPLETED" });
+      if (!result.ok) return toast.error("To Do", result.error);
+    } catch { toast.error("To Do", "Checking the latest status."); }
     await load();
-    router.refresh();
   }
 
   return (
@@ -103,10 +138,14 @@ export function TodoDrawer({ collapsed = false, mobile = false }: { collapsed?: 
               </header>
 
               <div className="min-h-0 flex-1 overflow-y-auto p-3 md:p-4">
-                {loading && !payload ? <TodoSkeleton /> : filtered.length ? (
+                {problem && <div role="alert" className="mb-3 rounded-md border bg-white p-3 text-sm">
+                  {problem} {payload && "Showing the last loaded list."}
+                  <Button className="mt-2 block" variant="outline" size="sm" onClick={() => void load()}>Retry</Button>
+                </div>}
+                {!payload ? (problem ? null : <TodoSkeleton />) : filtered.length ? (
                   <div className="space-y-1.5">
                     {filtered.map(task => (
-                      <button type="button" key={task.id} onClick={() => void toggleComplete(task)}
+                      <button type="button" disabled={loading || !!problem} key={task.id} onClick={() => void toggleComplete(task)}
                         aria-pressed={task.status === "COMPLETED"}
                         className="flex w-full items-start gap-3 rounded-lg border bg-white p-3 text-left text-sm hover:border-blue-300">
                         <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-full border", task.status === "COMPLETED" && "bg-emerald-600 text-white")}>

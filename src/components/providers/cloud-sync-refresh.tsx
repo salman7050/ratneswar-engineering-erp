@@ -23,6 +23,10 @@ export function CloudSyncRefresh() {
       const wait = Math.max(0, 700 - (now - lastRefresh));
       if (debounceTimer) window.clearTimeout(debounceTimer);
       debounceTimer = window.setTimeout(() => {
+        if (document.querySelector('[role="dialog"] input[aria-label="Work"]')) {
+          debounceTimer = window.setTimeout(refresh, 1500);
+          return;
+        }
         lastRefresh = Date.now();
         router.refresh();
       }, wait);
