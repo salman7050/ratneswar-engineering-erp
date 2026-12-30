@@ -68,6 +68,9 @@ export function SmartQuotationEditor({
 }) {
   const router = useRouter();
   const isEdit = Boolean(quotation);
+  const existingSerial = quotation?.quoteNo.match(/\/(\d+)$/)?.[1] ?? "";
+  const [serial, setSerial] = React.useState(existingSerial);
+  const changeNumber = !!serial && (!quotation || Number(serial) !== Number(existingSerial));
   const defaultSignature = signatures.find((entry) => entry.isDefault)?.id || signatures[0]?.id || "";
   const defaultValidTill = React.useMemo(() => {
     if (quotation?.validTill) return dateInput(quotation.validTill);
@@ -146,6 +149,8 @@ export function SmartQuotationEditor({
 
   function submit() {
     save({
+      serial: changeNumber ? Number(serial) : undefined,
+      originalNumber: quotation?.quoteNo,
       date: new Date(form.date), recipientDesignation: form.recipientDesignation || null, recipientDepartment: form.recipientDepartment || null,
       clientId: form.clientId || null, client: form.client, clientAddress: form.clientAddress || null, clientGstin: form.clientGstin || null,
       subject: form.subject, scope: form.scope, introduction: form.introduction || null, notes: form.notes || null, terms: form.terms || null,
@@ -158,7 +163,7 @@ export function SmartQuotationEditor({
   }
 
   const readyForAI = form.client.trim() && form.scope.trim().length >= 8 && items.some((item) => (item.shortDescription || item.description).trim());
-  const readyToSave = form.client.trim() && form.subject.trim() && form.scope.trim() && items.every((item) => (item.description || item.shortDescription).trim() && Number(item.rate || 0) >= 0);
+  const readyToSave = (!serial || Number(serial) > 0) && form.client.trim() && form.subject.trim() && form.scope.trim() && items.every((item) => (item.description || item.shortDescription).trim() && Number(item.rate || 0) >= 0);
 
   return <div className="mx-auto max-w-[1450px] space-y-6 px-4 py-6 md:px-8">
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -204,7 +209,14 @@ export function SmartQuotationEditor({
 
       <div className="space-y-4 xl:sticky xl:top-20 xl:self-start">
         <Card className="p-5"><div className="mb-3 flex items-center gap-2"><Calculator className="h-4 w-4 text-blue-600"/><h3 className="font-semibold">Live Total</h3></div><div className="space-y-2 text-sm"><div className="flex justify-between"><span className="text-slate-500">Sub Total</span><b>{formatINR(subtotal)}</b></div><div className="flex justify-between"><span className="text-slate-500">GST 18%</span><b>{formatINR(tax)}</b></div><div className="flex justify-between border-t pt-3 text-base"><span>Grand Total</span><b>{formatINR(total)}</b></div></div></Card>
-        <Card className="p-5"><h3 className="mb-3 font-semibold">Issue Settings</h3><div className="space-y-4"><div><Label>GST Type</Label><Select value={form.gstType} onValueChange={(v) => set("gstType", v as typeof form.gstType)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="SGST_CGST">CGST + SGST</SelectItem><SelectItem value="IGST">IGST</SelectItem></SelectContent></Select></div><div><Label>Bank Account</Label><Select value={form.bankAccountId} onValueChange={(v) => set("bankAccountId", v)}><SelectTrigger><SelectValue placeholder="Select bank"/></SelectTrigger><SelectContent>{bankAccounts.map((bank) => <SelectItem key={bank.id} value={bank.id}>{bank.bankName} · {bank.accountNo}</SelectItem>)}</SelectContent></Select></div><div><Label>Digital signature + stamp</Label><Select value={form.includeSignature ? form.signatureAssetId || defaultSignature : "none"} onValueChange={(v) => setForm((old) => ({ ...old, includeSignature: v !== "none", signatureAssetId: v === "none" ? "" : v }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">No digital signature / stamp</SelectItem>{signatures.map((sig) => <SelectItem key={sig.id} value={sig.id}>{sig.name}{sig.isDefault ? " — Default" : ""}</SelectItem>)}</SelectContent></Select>{form.includeSignature && <p className="mt-2 flex items-center gap-1.5 text-[11px] text-emerald-700"><Stamp className="h-3.5 w-3.5" /> Combined signature + stamp will appear on the final PDF.</p>}</div></div></Card>
+        <Card className="p-5"><h3 className="mb-3 font-semibold">Issue Settings</h3><div className="space-y-4"><div>
+          <Label htmlFor="quote-serial">Quotation number</Label>
+          <Input id="quote-serial" inputMode="numeric" maxLength={8} placeholder={isEdit ? "Keep existing number" : "Auto"} value={serial}
+            disabled={!!quotation && quotation.status !== "DRAFT"}
+            onChange={e=>{if (/^\d{0,8}$/.test(e.target.value)) setSerial(e.target.value);}}/>
+          <p className="mt-1 text-xs text-slate-500">{quotation && <>Current · {quotation.quoteNo}<br/></>}
+            {quotation && quotation.status !== "DRAFT" ? "Only drafts can be renumbered." : serial && !Number(serial) ? "Enter a number above zero." : "Enter just the serial, e.g. 27 for 027. Higher numbers advance the automatic sequence."}</p>
+        </div><div><Label>GST Type</Label><Select value={form.gstType} onValueChange={(v) => set("gstType", v as typeof form.gstType)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="SGST_CGST">CGST + SGST</SelectItem><SelectItem value="IGST">IGST</SelectItem></SelectContent></Select></div><div><Label>Bank Account</Label><Select value={form.bankAccountId} onValueChange={(v) => set("bankAccountId", v)}><SelectTrigger><SelectValue placeholder="Select bank"/></SelectTrigger><SelectContent>{bankAccounts.map((bank) => <SelectItem key={bank.id} value={bank.id}>{bank.bankName} · {bank.accountNo}</SelectItem>)}</SelectContent></Select></div><div><Label>Digital signature + stamp</Label><Select value={form.includeSignature ? form.signatureAssetId || defaultSignature : "none"} onValueChange={(v) => setForm((old) => ({ ...old, includeSignature: v !== "none", signatureAssetId: v === "none" ? "" : v }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">No digital signature / stamp</SelectItem>{signatures.map((sig) => <SelectItem key={sig.id} value={sig.id}>{sig.name}{sig.isDefault ? " — Default" : ""}</SelectItem>)}</SelectContent></Select>{!signatures.length && <a href="/settings/finance" className="mt-2 block text-xs text-blue-700">Set up signature + stamp in Finance Settings</a>}{form.includeSignature && <p className="mt-2 flex items-center gap-1.5 text-[11px] text-emerald-700"><Stamp className="h-3.5 w-3.5" /> Combined signature + stamp will appear on the final PDF.</p>}</div></div></Card>
         <Card className={form.riskLevel === "HIGH_RISK" ? "border-amber-300 bg-amber-50 p-5" : "p-5"}><div className="flex items-start gap-3"><ShieldAlert className={form.riskLevel === "HIGH_RISK" ? "mt-0.5 h-5 w-5 text-amber-600" : "mt-0.5 h-5 w-5 text-emerald-600"}/><div><h3 className="font-semibold">Safety / Approval</h3><p className="mt-1 text-xs text-slate-600">{form.riskLevel === "HIGH_RISK" ? "This work is flagged as safety-critical. An Admin or Owner must approve it before the quotation can be issued." : "Normal workflow. Approval is only triggered for configured high-risk/high-value work."}</p>{form.riskReason && <p className="mt-2 text-xs font-medium text-amber-800">Reason: {form.riskReason}</p>}</div></div></Card>
         <div className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-xs leading-5 text-blue-900"><b>Cloud AI rule:</b> The ERP uses the configured cloud AI service. If its free quota is unavailable, the built-in smart drafting fallback still prepares a professional subject, opening, descriptions and terms.</div>
       </div>

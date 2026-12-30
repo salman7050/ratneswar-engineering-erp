@@ -1,11 +1,12 @@
 "use server";
 
+import { generateDocumentNumber } from "@/lib/document-number";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { authorize, ok, fail, zodError } from "@/lib/actions/action-utils";
 import { computeGstTotals } from "@/lib/finance/gst";
-import { financialYear, generateDocumentNumber } from "@/lib/document-number";
+import { quoteNumber } from "@/lib/quotation-serial";
 
 const itemSchema = z.object({
   shortDescription: z.string().trim().max(500).optional().nullable(),
@@ -21,6 +22,8 @@ const itemSchema = z.object({
 });
 
 const quotationSchema = z.object({
+  serial: z.number().int().min(1).max(99999999).optional(),
+  originalNumber: z.string().optional(),
   date: z.coerce.date(),
   recipientDesignation: z.string().trim().max(200).optional().nullable(),
   recipientDepartment: z.string().trim().max(300).optional().nullable(),
@@ -72,21 +75,32 @@ async function approvalState(riskLevel: "NORMAL" | "HIGH_RISK", total: number) {
   };
 }
 
+function saveError(error: unknown) {
+  if (error instanceof Error && error.message === "STALE_QUOTE") return fail("Quotation changed. Reload before editing the number.");
+  if (error instanceof Error && error.message === "DUPLICATE_QUOTE" || (error as {code?:string})?.code === "P2002")
+    return fail("Quotation number already in use. Choose another number.");
+  throw error;
+}
+
 export async function createQuotation(input: z.infer<typeof quotationSchema>) {
   const { user, error } = await authorize("quotations", "create");
   if (!user) return error;
   const parsed = quotationSchema.safeParse(input);
   if (!parsed.success) return zodError(parsed.error);
 
-  const { items, ...rest } = parsed.data;
+  const { items, serial, originalNumber, ...rest } = parsed.data;
+  if (rest.includeSignature && (!rest.signatureAssetId || !await prisma.signatureAsset.findFirst({
+    where:{id:rest.signatureAssetId,isActive:true},select:{id:true}
+  }))) return fail("Select an active signature and stamp in Issue Settings.");
+  if (!rest.includeSignature) rest.signatureAssetId = null;
   const itemsWithAmount = items.map((it) => ({ ...it, amount: amountForItem(it) }));
   const totals = computeGstTotals(itemsWithAmount, rest.gstType);
   const approval = await approvalState(rest.riskLevel, totals.grandTotal);
 
-  const company = await prisma.companySettings.findUnique({ where: { id: "singleton" }, select: { quotationRefPrefix: true } });
+  if (originalNumber) return fail("Start a new quotation.");
   const quotation = await prisma.$transaction(async (tx) => {
-    const quoteNo = await generateDocumentNumber("QUOTATION", rest.date, tx);
-    const referenceNo = `${company?.quotationRefPrefix || "RE/QTN"}/${financialYear(rest.date)}/${quoteNo}`;
+    const quoteNo = await quoteNumber(tx, rest.date, serial);
+    const referenceNo = quoteNo;
     return tx.quotation.create({
       data: {
         ...cleanEmpty(rest),
@@ -105,7 +119,8 @@ export async function createQuotation(input: z.infer<typeof quotationSchema>) {
         })) },
       },
     });
-  });
+  }).catch(saveError);
+  if ("ok" in quotation) return quotation;
 
   await prisma.auditLog.create({
     data: {
@@ -126,12 +141,27 @@ export async function updateQuotation(id: string, input: z.infer<typeof quotatio
   const parsed = quotationSchema.safeParse(input);
   if (!parsed.success) return zodError(parsed.error);
 
-  const { items, ...rest } = parsed.data;
+  const { items, serial, originalNumber, ...rest } = parsed.data;
+  if (rest.includeSignature && (!rest.signatureAssetId || !await prisma.signatureAsset.findFirst({
+    where:{id:rest.signatureAssetId,isActive:true},select:{id:true}
+  }))) return fail("Select an active signature and stamp in Issue Settings.");
+  if (!rest.includeSignature) rest.signatureAssetId = null;
   const itemsWithAmount = items.map((it) => ({ ...it, amount: amountForItem(it) }));
   const totals = computeGstTotals(itemsWithAmount, rest.gstType);
   const approval = await approvalState(rest.riskLevel, totals.grandTotal);
 
   const quotation = await prisma.$transaction(async (tx) => {
+    const current = await tx.quotation.findUniqueOrThrow({where:{id},select:{quoteNo:true,status:true}});
+    if (serial !== undefined && (current.status !== "DRAFT" || current.quoteNo !== originalNumber))
+      throw new Error("STALE_QUOTE");
+    const number = serial === undefined ? null : await quoteNumber(tx, rest.date, serial, id);
+    if (number) {
+      const changed = await tx.quotation.updateMany({
+        where:{id,status:"DRAFT",quoteNo:current.quoteNo}, data:{quoteNo:number,referenceNo:number}
+      });
+      if (!changed.count) throw new Error("STALE_QUOTE");
+      await tx.auditLog.create({data:{action:"QUOTATION_RENUMBERED",entityType:"Quotation",entityId:id,userId:user.id,metadata:{previous:current.quoteNo,quoteNo:number}}});
+    }
     await tx.quotationItem.deleteMany({ where: { quotationId: id } });
     return tx.quotation.update({
       where: { id },
@@ -152,7 +182,8 @@ export async function updateQuotation(id: string, input: z.infer<typeof quotatio
         })) },
       },
     });
-  });
+  }).catch(saveError);
+  if ("ok" in quotation) return quotation;
 
   await prisma.auditLog.create({ data: { action: "QUOTATION_UPDATED", entityType: "Quotation", entityId: id, userId: user.id, metadata: { approvalStatus: approval.approvalStatus } } });
   revalidatePath("/quotations");
