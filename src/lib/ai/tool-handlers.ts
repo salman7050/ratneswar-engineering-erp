@@ -62,7 +62,14 @@ export async function runAiTool(toolName: string, input: ToolInput): Promise<{ s
 
     case "generate_quotation": {
       const siteId = await findSiteIdByName(input.siteName);
-      const clientAccount = await prisma.client.findFirst({ where: { name: { contains: input.client, mode: "insensitive" }, isActive: true } });
+      const legal = String(input.client || "").trim();
+      if (!legal || !Array.isArray(input.items) || !input.items.length || input.items.some(it => !(Number(it.quantity)>0 && Number(it.rate)>0)) || !["SGST_CGST","IGST"].includes(input.gstType))
+        return {summary:"Confirm the legal name, quantity, exact rate and GST type first. No quotation saved.",data:null};
+      const exact = { equals: legal, mode: "insensitive" as const };
+      const clients = await prisma.client.findMany({ where: { OR: [{name:exact},{legalName:exact}], isActive:true }, take:2 });
+      const clientAccount = clients[0];
+      if (clients.length>1 || (input.clientGstin && clientAccount?.gstin && input.clientGstin.toUpperCase()!==clientAccount.gstin.toUpperCase()))
+        return {summary:"Check the billing name and GSTIN in Clients. No quotation saved.",data:null};
       const validTill = new Date(Date.now() + (input.validTillDays ?? 30) * 86400000);
       const basicItems = input.items.map((it: any) => ({
         shortDescription: it.description,
